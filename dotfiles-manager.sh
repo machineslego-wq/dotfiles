@@ -65,6 +65,7 @@ extra_menu() {
     printf '  %s4%s) LAMP           %s— Apache, MariaDB, PHP, phpMyAdmin%s\n' "$G" "$R" "$D" "$R"
     printf '  %s5%s) Node.js       %s— NodeSource и npm в ~/.npm-global%s\n' "$G" "$R" "$D" "$R"
     printf '  %s6%s) Laravel       %s— PHP, Composer и Laravel%s\n' "$G" "$R" "$D" "$R"
+    printf '  %s7%s) Бэкпорты      %s— подключить Debian backports%s\n' "$G" "$R" "$D" "$R"
     printf '  %s0%s) Назад\n' "$G" "$R"
 }
 
@@ -80,6 +81,7 @@ extra_loop() {
             4) run ./scripts/additional/install-lamp.sh ;;
             5) run ./scripts/additional/install-node.sh ;;
             6) run ./scripts/additional/install-laravel.sh ;;
+            7) run ./scripts/additional/install-backports.sh ;;
             0|q|Q) return 0 ;;
             *) printf '%sНет такого пункта%s\n' "$Y" "$R"; sleep 1 ;;
         esac
@@ -93,7 +95,7 @@ main_menu() {
     printf '  %s1%s) Установить всё  %s— конфиги, пакеты, Neovim, шрифт, Yazi, Tide%s\n' "$G" "$R" "$D" "$R"
     printf '  %s2%s) Линковать      %s— только конфиги в $HOME%s\n' "$G" "$R" "$D" "$R"
     printf '  %s3%s) Разлинковать   %s— убрать симлинки из $HOME%s\n' "$G" "$R" "$D" "$R"
-    printf '  %s4%s) Допы           %s— Tide, Yazi, npm, LAMP, Node.js, Laravel%s\n' "$G" "$R" "$D" "$R"
+    printf '  %s4%s) Допы           %s— Tide, Yazi, npm, LAMP, Node.js, Laravel, бэкпорты%s\n' "$G" "$R" "$D" "$R"
     printf '  %s5%s) Деинсталлятор  %s— снести BSPWM/Sway и лишние пакеты%s\n' "$G" "$R" "$D" "$R"
     printf '  %s0%s) Выход\n' "$G" "$R"
 }

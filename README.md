@@ -29,6 +29,7 @@ Swaylock, XDG-порталов и скрипты райса живут отде�
 | `scripts/additional/install-npm.sh` | глобальные npm-пакеты (Prettier, OpenCode) |
 | `scripts/additional/install-lamp.sh` | Apache + PHP + MariaDB + phpMyAdmin |
 | `scripts/additional/install-laravel.sh` | PHP + Composer + Laravel |
+| `scripts/additional/install-backports.sh` | подключение Debian backports (`trixie-backports`) |
 | `scripts/uninstall-bspwm-sway.sh` | деинсталлятор BSPWM/Sway из `~/BSPWM-machineslego` |
 | `dotfiles-manager.sh` | интерактивное меню всех действий |
 
@@ -56,7 +57,8 @@ git clone <repo> ~/github/dotfiles
 ```
 
 Или интерактивное меню: `~/github/dotfiles/dotfiles-manager.sh` (установка,
-линковка, допы: Tide, Yazi, npm, LAMP, Node.js, Laravel, деинсталлятор райса).
+линковка, допы: Tide, Yazi, npm, LAMP, Node.js, Laravel, бэкпорты Debian,
+деинсталлятор райса).
 
 Отдельные установщики:
 
@@ -67,6 +69,7 @@ git clone <repo> ~/github/dotfiles
 ./scripts/additional/install-npm.sh        # Prettier и OpenCode
 ./scripts/additional/install-lamp.sh       # Apache + PHP + MariaDB + phpMyAdmin
 ./scripts/additional/install-laravel.sh    # PHP + Composer + Laravel
+./scripts/additional/install-backports.sh  # Debian backports (trixie-backports)
 ```
 
 Остальные прикладные установщики (Wine, zram, Cockpit, принтер,

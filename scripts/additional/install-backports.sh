@@ -3,16 +3,20 @@
 # install-backports.sh — подключение Debian backports
 # ==========================================================
 # Добавляет официальный репозиторий <codename>-backports
-# (для Debian 13 это trixie-backports) в
-# /etc/apt/sources.list.d/<codename>-backports.list и обновляет
+# (для Debian 13 это trixie-backports) в формате deb822
+# /etc/apt/sources.list.d/debian-backports.sources (как в
+# документации backports.debian.org/Instructions) и обновляет
 # индексы apt. Повторный запуск безопасен.
 #
 # Репозиторий подключается БЕЗ автоматических обновлений из него:
 # в /etc/apt/preferences.d/<codename>-backports.pref стоит
 # Pin-Priority: 50. Поэтому apt upgrade/dist-upgrade не тянет пакеты
 # и обновления из backports; поставить что-то оттуда можно только
-# явно:
+# явно (как в документации):
+#   sudo apt install <пакет>/trixie-backports
 #   sudo apt install -t trixie-backports <пакет>
+# Первый вариант берёт из backports только сам пакет, второй — ещё
+# и недостающие зависимости, если их нет в stable.
 #
 # Использование:
 #   ./scripts/additional/install-backports.sh
@@ -49,10 +53,16 @@ done
 CODENAME="${VERSION_CODENAME:-}"
 [ -n "$CODENAME" ] || die "не удалось определить кодовое имя Debian"
 SUITE="${CODENAME}-backports"
-FILE="/etc/apt/sources.list.d/${SUITE}.list"
+FILE="/etc/apt/sources.list.d/debian-backports.sources"
+LEGACY_FILE="/etc/apt/sources.list.d/${SUITE}.list"
 PREF="/etc/apt/preferences.d/${SUITE}.pref"
-LINE="deb http://deb.debian.org/debian ${SUITE} main contrib non-free-firmware"
-PREF_CONTENT="# Backports только для явной установки через apt install -t ${SUITE}
+SOURCES_CONTENT="Types: deb deb-src
+URIs: http://deb.debian.org/debian
+Suites: ${SUITE}
+Components: main
+Enabled: yes
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg"
+PREF_CONTENT="# Backports только для явной установки (apt install -t ${SUITE} <пакет>)
 # Без этого apt upgrade подтягивает из backports более новые версии.
 Package: *
 Pin: release n=${SUITE}
@@ -84,12 +94,12 @@ write_file() {
 }
 
 if [ "$REMOVE" = 1 ]; then
-    if [ ! -e "$FILE" ] && [ ! -e "$PREF" ]; then
+    if [ ! -e "$FILE" ] && [ ! -e "$LEGACY_FILE" ] && [ ! -e "$PREF" ]; then
         echo "Файлы ${SUITE} не найдены — backports уже не подключены этим скриптом."
         exit 0
     fi
     echo "Отключаю ${SUITE}..."
-    run "${SUDO[@]}" rm -f "$FILE" "$PREF"
+    run "${SUDO[@]}" rm -f "$FILE" "$LEGACY_FILE" "$PREF"
     run "${SUDO[@]}" apt-get update
     echo "Готово: ${SUITE} отключены."
     exit 0
@@ -112,7 +122,7 @@ fi
 
 if [ "$DRY" = 1 ]; then
     echo "DRY-RUN: подключение ${SUITE}"
-    [ "$need_list" = 1 ] && write_file "$FILE" "$LINE"
+    [ "$need_list" = 1 ] && write_file "$FILE" "$SOURCES_CONTENT"
     [ "$need_pref" = 1 ] && write_file "$PREF" "$PREF_CONTENT"
     echo "+ apt-get update"
     echo "DRY-RUN: ничего не изменено."
@@ -125,7 +135,7 @@ fi
 
 echo "${SUITE}: подключение..."
 if [ "$need_list" = 1 ]; then
-    write_file "$FILE" "$LINE"
+    write_file "$FILE" "$SOURCES_CONTENT"
 else
     echo "  репозиторий уже настроен другим файлом — оставляю как есть"
 fi
@@ -136,4 +146,5 @@ fi
 
 echo "Готово: ${SUITE} подключены с Pin-Priority: 50."
 echo "Автоматических обновлений из backports не будет."
-echo "Установка пакета явно: sudo apt install -t ${SUITE} <пакет>"
+echo "Установка пакета явно: sudo apt install <пакет>/${SUITE}"
+echo "  или (с зависимостями из backports): sudo apt install -t ${SUITE} <пакет>"

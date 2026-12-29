@@ -8,7 +8,7 @@ set -g fish_greeting ""
 # --- Переменные окружения ---
 set -gx EDITOR nvim
 set -gx VISUAL nvim
-# TERM выставляет сам терминал (alacritty, kitty, foot, wezterm).
+# TERM выставляет сам терминал (kitty, foot, wezterm).
 # Принудительный xterm-256color может отключить truecolor в TUI.
 # set -gx TERM xterm-256color
 
@@ -41,10 +41,6 @@ alias ....='cd ../../..'
 # `in` был багом (зарезервированное слово fish),
 # `rm='sudo apt remove'` — опасный футган.
 # При необходимости добавляйте точечно здесь.
-
-# --- nmtui и другие TUI на libnewt: палитра Tokyo Night ---
-set -gx NEWT_COLORS_FILE "$HOME/.config/newt/colors"
-set -gx NMT_NEWT_COLORS_FILE "$HOME/.config/newt/colors"
 
 # --- Цвета Fish (Tokyo Night) ---
 set -g fish_color_normal c0caf5

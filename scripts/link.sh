@@ -35,17 +35,16 @@ for dst in "$HOME"/.config/* "$HOME"/.local/bin/*; do
 done
 
 # Все config/* -> ~/.config/*.
-# GIMP и copyq — локальные профили, у них линкуем только темы.
+# GIMP — локальный профиль, у него линкуем только тему.
 for src in "$DOTFILES"/config/*; do
     [ -e "$src" ] || continue
     name=${src##*/}
     case "$name" in
-        GIMP|copyq) continue ;;
+        GIMP) continue ;;
     esac
     link "$src" "$HOME/.config/$name"
 done
 link "$DOTFILES/config/GIMP/3.0/themes/TokyoNight" "$HOME/.config/GIMP/3.0/themes/TokyoNight"
-link "$DOTFILES/config/copyq/themes/tokyo-night.ini" "$HOME/.config/copyq/themes/tokyo-night.ini"
 
 # Домашние файлы
 for f in .bashrc .vimrc .Xresources; do

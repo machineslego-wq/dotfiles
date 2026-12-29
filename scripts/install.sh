@@ -11,8 +11,8 @@
 #
 # Конфиги линкуются до установки пакетов. Ставит только то, что
 # нужно для конфигов из этого репозитория (шеллы, редакторы,
-# терминалы, btop, cava, fastfetch, easyeffects, copyq,
-# шрифты/иконки/курсор, Yazi и Tide). BSPWM/Sway и прикладные
+# терминалы, btop, cava, fastfetch, easyeffects, шрифты/иконки/курсор,
+# Yazi и Tide). BSPWM/Sway и прикладные
 # установщики (Laravel, LAMP, Wine, Node, zram и т.п.) сюда не входят.
 # ==========================================================
 
@@ -46,8 +46,8 @@ PKGS="libfuse2t64 qt5-gtk-platformtheme qt6-gtk-platformtheme
     fonts-jetbrains-mono fonts-font-awesome fonts-noto-color-emoji
     papirus-icon-theme bibata-cursor-theme fontconfig
     curl wget unzip git ca-certificates
-    fish vim fastfetch copyq btop cava easyeffects calf-plugins
-    alacritty kitty foot"
+    fish vim fastfetch btop cava easyeffects calf-plugins
+    kitty foot"
 
 echo "=== dotfiles: ${MODE} ==="
 echo "Repository: $DOTFILES"

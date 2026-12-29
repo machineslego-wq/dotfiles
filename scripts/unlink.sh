@@ -10,7 +10,7 @@ DOTFILES=$(cd "$(dirname "$0")/.." && pwd)
 removed=0
 
 for dst in "$HOME"/.[!.]* "$HOME"/.config/* \
-           "$HOME"/.config/GIMP/3.0/themes/* "$HOME"/.config/copyq/themes/* \
+           "$HOME"/.config/GIMP/3.0/themes/* \
            "$HOME"/.local/bin/*; do
     [ -L "$dst" ] || continue
     case "$(readlink -m "$dst")" in

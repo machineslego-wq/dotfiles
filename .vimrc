@@ -88,6 +88,6 @@ augroup dotfiles
     autocmd BufRead,BufNewFile dunstrc,*.tdesktop-palette setfiletype dosini
 
     " INI-подобные .conf: по умолчанию Vim показывает их как generic conf
-    autocmd BufRead,BufNewFile picom*.conf,NetworkManager.conf,copyq*.conf
+    autocmd BufRead,BufNewFile picom*.conf,NetworkManager.conf
                 \ setlocal filetype=dosini
 augroup END

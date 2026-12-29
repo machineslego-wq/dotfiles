@@ -69,10 +69,6 @@ else
     alias fastfetch='fastfetch --config ~/.config/fastfetch/graphical.jsonc'
 fi
 
-# nmtui и другие TUI на libnewt: палитра Tokyo Night
-export NEWT_COLORS_FILE="$HOME/.config/newt/colors"
-export NMT_NEWT_COLORS_FILE="$HOME/.config/newt/colors"
-
 # Alias definitions
 if [ -f ~/.bash_aliases ]; then
     . ~/.bash_aliases

@@ -18,13 +18,7 @@ Swaylock, XDG-порталов и скрипты райса живут отде�
 |---|---|
 | `config/<pkg>/` | конфиг приложения, симлинк `~/.config/<pkg>` |
 | `config/GIMP/3.0/themes/TokyoNight/` | тема GIMP (симлинк только темы) |
-| `config/copyq/themes/tokyo-night.ini` | тема CopyQ (симлинк только темы) |
 | `local/bin/<cmd>` | пользовательские команды, симлинк `~/.local/bin/<cmd>` |
-
-Команды в `local/bin`: `a2host`, `apt-fix`, `check-hardware`,
-`gnome-settings`, `lock-image`, `mount-nas`, `openrgb-i2c-fix`,
-`sddm-avatar`, `sys-check`, `start-comfy`, `start-llm`, `wpctl-volume`,
-`zapret`.
 | `.bashrc`, `.vimrc`, `.Xresources` | домашние файлы |
 | `scripts/link.sh` | линковка всего в `$HOME` |
 | `scripts/unlink.sh` | снятие только своих симлинков |
@@ -38,9 +32,13 @@ Swaylock, XDG-порталов и скрипты райса живут отде�
 | `scripts/uninstall-bspwm-sway.sh` | деинсталлятор BSPWM/Sway из `~/BSPWM-machineslego` |
 | `dotfiles-manager.sh` | интерактивное меню всех действий |
 
-Состав: `bash`, `fish`, `nvim`, `vim`, `alacritty`, `kitty`, `foot`,
-`yazi`, `btop`, `cava`, `fastfetch`, `easyeffects`, `newt`, GTK 3/4
-(`settings.ini`) и темы GIMP/CopyQ.
+Команды в `local/bin`: `a2host`, `apt-fix`, `check-hardware`,
+`gnome-settings`, `lock-image`, `mount-nas`, `openrgb-i2c-fix`,
+`sddm-avatar`, `sys-check`, `start-comfy`, `start-llm`, `wpctl-volume`,
+`zapret`.
+
+Состав: `bash`, `fish`, `nvim`, `vim`, `kitty`, `foot`, `yazi`, `btop`,
+`cava`, `fastfetch`, `easyeffects`, GTK 3/4 (`settings.ini`) и тема GIMP.
 
 ## Установка
 
@@ -75,7 +73,7 @@ git clone <repo> ~/github/dotfiles
 `software.sh`) остались в архиве `BSPWM-machineslego`.
 
 - Старые файлы при линковке уходят в `~/.dotfiles-backup-YYYYMMDD-HHMMSS`.
-- `GIMP` и `copyq` — локальные профили: линкуются только темы.
+- `GIMP` — локальный профиль: линкуется только тема.
 - Сгенерированное Fish/Tide (`fish_variables`, `functions/`, `completions/`)
   и `gtk-3.0/bookmarks` в git не попадают.
 - Стабильный путь `~/.local/share/dotfiles` оставлен за

@@ -54,12 +54,6 @@
 !/config/easyeffects/input/
 !/config/easyeffects/output/
 
-# CopyQ: локальные конфиг и история не в git, тема — в git
-/config/copyq/*
-!/config/copyq/themes/
-/config/copyq/themes/*
-!/config/copyq/themes/tokyo-night.ini
-
 # Cava: шейдеры не подключены в конфиге, в git не держим
 /config/cava/shaders/
 

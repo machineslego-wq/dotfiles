@@ -1,0 +1,73 @@
+# ==========================================================
+# 1. Игнорируем ВСЁ в корне по умолчанию
+# ==========================================================
+/*
+
+# ==========================================================
+# 2. Разрешаем то, что зеркалит $HOME, и служебные каталоги
+# ==========================================================
+!/config/
+!/local/
+!/.bashrc
+!/.vimrc
+!/.Xresources
+!/scripts/
+
+# ==========================================================
+# 3. Разрешаем файлы в корне репозитория
+# ==========================================================
+!/README.md
+!/LICENSE*
+!/.gitignore
+
+# ==========================================================
+# 4. Убираем мусор ВНУТРИ разрешённых папок
+# ==========================================================
+**/*.log
+**/*.bak
+**/*.old
+**/*.swp
+**/*.tmp
+**/*~
+**/.DS_Store
+**/Thumbs.db
+**/.cache/
+**/__pycache__/
+**/.vscode/
+**/.idea/
+
+# ==========================================================
+# 5. Специфичные файлы (локальное состояние, не в git)
+# ==========================================================
+/config/gtk-3.0/bookmarks
+
+# Fisher/Tide генерируют эти файлы автоматически
+/config/fish/fish_variables
+/config/fish/fishd.*
+/config/fish/conf.d/_tide_*.fish
+/config/fish/functions/
+/config/fish/completions/
+
+# EasyEffects: игнорируем всё, кроме пресетов
+/config/easyeffects/*
+!/config/easyeffects/input/
+!/config/easyeffects/output/
+
+# CopyQ: локальные конфиг и история не в git, тема — в git
+/config/copyq/*
+!/config/copyq/themes/
+/config/copyq/themes/*
+!/config/copyq/themes/tokyo-night.ini
+
+# Cava: шейдеры не подключены в конфиге, в git не держим
+/config/cava/shaders/
+
+# GIMP: локальный профиль не в git, тема — в git
+/config/GIMP/*
+!/config/GIMP/3.0/
+/config/GIMP/3.0/*
+!/config/GIMP/3.0/themes/
+/config/GIMP/3.0/themes/*
+!/config/GIMP/3.0/themes/TokyoNight/
+/config/GIMP/3.0/themes/TokyoNight/*
+!/config/GIMP/3.0/themes/TokyoNight/gimp-dark.css

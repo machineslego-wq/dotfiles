@@ -1,0 +1,64 @@
+# Yazi — настройки в стиле Tokyo Night.
+# Остальное берётся из встроенных yazi-default.toml / theme-dark.toml.
+
+[mgr]
+ratio              = [ 1, 4, 3 ]
+sort_by            = "natural"
+sort_sensitive     = false
+sort_reverse       = false
+sort_dir_first     = true
+sort_translit      = false
+sort_fallback      = "alphabetical"
+linemode           = "size"
+show_hidden        = false
+show_symlink       = true
+scrolloff          = 5
+mouse_events       = [ "click", "scroll", "drag" ]
+
+[preview]
+wrap           = "yes"
+tab_size       = 2
+max_width      = 1200
+max_height     = 1200
+image_delay    = 30
+image_filter   = "lanczos3"
+image_quality  = 90
+ueberzug_scale = 1
+ueberzug_offset = [ 0, 0, 0, 0 ]
+
+[opener]
+edit = [
+    { run = "nvim %s", desc = "Neovim", block = true },
+]
+feh = [
+    { run = "feh --scale-down %s", desc = "feh", orphan = true, for = "unix" },
+]
+gif = [
+    { run = "nsxiv -a %s", desc = "nsxiv (GIF)", orphan = true, for = "unix" },
+]
+mpv = [
+    { run = "mpv --no-terminal %s", desc = "mpv", orphan = true, for = "unix" },
+]
+vlc = [
+    { run = "vlc %s", desc = "VLC", orphan = true, for = "unix" },
+]
+wine = [
+    { run = "wine-exe %s1", desc = "Wine", orphan = true, for = "unix" },
+]
+
+[open]
+prepend_rules = [
+    { url = "*.exe", use = "wine" },
+    { mime = "video/*", use = [ "mpv", "vlc" ] },
+    { mime = "image/gif", use = "gif" },
+    { mime = "image/*", use = "feh" },
+]
+
+# Рендер Markdown в превью: piper запускает glow.
+[[plugin.prepend_previewers]]
+url = "*.md"
+run = 'piper -- CLICOLOR_FORCE=1 glow -w=$w -s=dark "$1"'
+
+[[plugin.prepend_previewers]]
+url = "*.markdown"
+run = 'piper -- CLICOLOR_FORCE=1 glow -w=$w -s=dark "$1"'

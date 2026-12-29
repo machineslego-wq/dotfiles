@@ -1,0 +1,43 @@
+# dotfiles
+
+Универсальные пользовательские дотфайлы: оболочки, редакторы, терминалы и
+прикладные конфиги без привязки к оконному менеджеру и без райса.
+Подходят для любой Linux-системы (GNOME, KDE, XFCE, тайлинги) и переносимы
+между дистрибутивами.
+
+Конфиги BSPWM, Sway, Polybar, Rofi, Waybar, Wofi, Picom, Dunst, Mako,
+Swaylock, XDG-порталов и скрипты райса живут отдельно — в
+`~/BSPWM-machineslego`.
+
+## Что внутри
+
+| Путь | Что это |
+|---|---|
+| `config/<pkg>/` | конфиг приложения, симлинк `~/.config/<pkg>` |
+| `config/GIMP/3.0/themes/TokyoNight/` | тема GIMP (симлинк только темы) |
+| `config/copyq/themes/tokyo-night.ini` | тема CopyQ (симлинк только темы) |
+| `local/bin/<cmd>` | пользовательские команды, симлинк `~/.local/bin/<cmd>` |
+| `local/share/` | `.desktop`-файлы и скин Midnight Commander |
+| `.bashrc`, `.vimrc`, `.Xresources` | домашние файлы |
+| `scripts/link.sh` | линковка всего в `$HOME` |
+| `scripts/unlink.sh` | снятие только своих симлинков |
+
+Состав: `bash`, `fish`, `nvim`, `vim`, `alacritty`, `kitty`, `foot`,
+`yazi`, `btop`, `cava`, `fastfetch`, `easyeffects`, `newt`, GTK 3/4
+(`settings.ini`), темы GIMP/CopyQ, `wine-exe` и скин MC.
+
+## Установка
+
+```bash
+git clone <repo> ~/github/dotfiles
+~/github/dotfiles/scripts/link.sh
+```
+
+Разлинковать: `~/github/dotfiles/scripts/unlink.sh`.
+
+- Старые файлы при линковке уходят в `~/.dotfiles-backup-YYYYMMDD-HHMMSS`.
+- `GIMP` и `copyq` — локальные профили: линкуются только темы.
+- Сгенерированное Fish/Tide (`fish_variables`, `functions/`, `completions/`)
+  и `gtk-3.0/bookmarks` в git не попадают.
+- Стабильный путь `~/.local/share/dotfiles` оставлен за
+  `BSPWM-machineslego` (обои), этот репозиторий на него не претендует.

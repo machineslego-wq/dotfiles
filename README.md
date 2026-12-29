@@ -21,6 +21,11 @@ Swaylock, XDG-порталов и скрипты райса живут отде�
 | `config/copyq/themes/tokyo-night.ini` | тема CopyQ (симлинк только темы) |
 | `local/bin/<cmd>` | пользовательские команды, симлинк `~/.local/bin/<cmd>` |
 | `local/share/` | `.desktop`-файлы и скин Midnight Commander |
+
+Команды в `local/bin`: `a2host`, `apt-fix`, `check-hardware`,
+`gnome-settings`, `lock-image`, `mount-nas`, `openrgb-i2c-fix`,
+`sddm-avatar`, `sys-check`, `start-comfy`, `start-llm`, `wpctl-volume`,
+`wine-exe`, `zapret`.
 | `.bashrc`, `.vimrc`, `.Xresources` | домашние файлы |
 | `scripts/link.sh` | линковка всего в `$HOME` |
 | `scripts/unlink.sh` | снятие только своих симлинков |

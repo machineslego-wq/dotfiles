@@ -1,0 +1,996 @@
+#!/bin/bash
+# ==========================================================
+# start-llm — Локальная LLM: llama.cpp (ROCm/Vulkan/CPU) + opencode: запуск, модели, статус, тюнинг
+# ==========================================================
+# Использование:
+#   start-llm              быстрый запуск llama-server (API + WebUI)
+#   start-llm --setup [слоты]  с нуля: проверка + образ + модели + запуск (opencode — отдельно)
+#   start-llm --models [слоты|all]  скачать GGUF (по умолчанию: coder chat fast reason)
+#   start-llm --list       слоты: что скачано, размеры, репозитории
+#   start-llm --status     контейнер, модели, VRAM
+#   start-llm --stop       остановить сервер
+#   start-llm --logs [-f]  логи (-f = следить)
+#   start-llm --check      preflight: GPU, группы, диск, swap, сеть
+#   start-llm --bench [слот]  замер скорости tg/pp
+#   start-llm --tune [слот]   автоподбор n-cpu-moe под VRAM
+#   start-llm --opencode   показать конфиг opencode в stdout (файлы не трогает)
+#   start-llm --opencode --write  записать конфиг и агентов opencode (с бэкапом)
+#   start-llm --recreate   пересоздать контейнер (пресеты сохраняются)
+#   start-llm --update     обновить образ
+#   start-llm --vulkan     маленький образ ~0.5 ГБ (по умолчанию)
+#   start-llm --rocm       полный ROCm-образ ~18 ГБ
+#   start-llm --cpu        CPU-образ llama.cpp (ноутбук, без GPU)
+#   start-llm --ollama     взять llama-server из локального ollama-образа (0 ГБ)
+#   start-llm --build      собрать Vulkan-образ локально (ghcr не нужен)
+#   start-llm --hf-mirror  качать модели сначала с hf-mirror.com
+#   start-llm --cleanup-old  удалить старые ollama/openwebui (comfy/portainer целы)
+#
+# Без аргументов — быстрый запуск. Без флага --models модели не качаются.
+# Строка 3 (описание) парсится rice-help — не менять её позицию.
+# ==========================================================
+
+set -u
+
+SERVER=llama
+PORT=8080
+BIND="${BIND:-0.0.0.0}"                    # 0.0.0.0 — доступ из LAN; BIND=127.0.0.1 — только localhost
+LAN_IP=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{print $7; exit}')
+[ -n "$LAN_IP" ] || LAN_IP=$(hostname -I 2>/dev/null | awk '{print $1}')
+FLAVOR="${FLAVOR:-vulkan}"                 # vulkan (~0.5 ГБ) | rocm (~18 ГБ) | cpu
+SOURCE="${SOURCE:-auto}"                   # auto | ollama | pull | build
+CPU="${CPU:-0}"                            # 1 — CPU-режим (--cpu), 0 — GPU как раньше
+CPU_THREADS="${CPU_THREADS:-$(lscpu -p=Core 2>/dev/null | awk '!/^#/ && NF' | sort -u | wc -l)}"
+[ "${CPU_THREADS:-0}" -gt 0 ] 2>/dev/null || CPU_THREADS=$(nproc 2>/dev/null || echo 4)
+IMAGE="${IMAGE:-ghcr.io/ggml-org/llama.cpp:server-$FLAVOR}"
+OLLAMA_IMAGE="${OLLAMA_IMAGE:-ollama/ollama:rocm}"
+MODELS_DIR="$HOME/llm_models"
+CONFIG_DIR="$HOME/llm_config"
+PRESETS="$CONFIG_DIR/presets.ini"
+OC_DIR="$HOME/.config/opencode"
+API="http://127.0.0.1:$PORT"
+STACK_REV="2026-12-llm-v8"
+VRAM_LIMIT="${VRAM_LIMIT:-10800}"          # MiB из ~12272
+
+# --- загрузки моделей (curl) ---
+MIN_SPEED="${MIN_SPEED:-102400}"           # 100 КБ/с: ниже — обрыв
+SPEED_TIME="${SPEED_TIME:-30}"             # ...в течение 30 с передачи
+HF_HOSTS=("https://huggingface.co" "https://hf-mirror.com")
+
+# --- загрузка образа (docker pull + watchdog) ---
+PULL_MIN_MB="${PULL_MIN_MB:-2}"            # МБ/с, ниже — меняем зеркало
+PROBE="${PROBE:-5}"; GRACE="${GRACE:-45}"
+NO_DATA_MAX="${NO_DATA_MAX:-90}"; PULL_MAX="${PULL_MAX:-1800}"
+DEBIAN_BASE="${DEBIAN_BASE:-debian:trixie-slim}"
+MIRRORS=(
+    "ghcr.nju.edu.cn"
+    "m.daocloud.io/ghcr.io"
+    "ghcr.m.daocloud.io"
+    "swr.cn-north-4.myhuaweicloud.com/ddn-k8s/ghcr.io"
+    "ghcr.io"
+)
+
+# порядок = порядок таблицы в docs/start-llm.md (§5), не менять по отдельности
+NAMES=(ornith coder coder-std gemma coder30 reason creative chat fast-unc fim fast chat-unc)
+# primary для opencode: первый скачанный из списка (ornith — эксперимент, fim — не агент)
+PRIMARY_ORDER=(coder coder-std coder30 gemma chat creative fast reason ornith chat-unc fast-unc fim)
+DEFAULT_MODELS=(coder chat fast reason)
+GPU_ARGS=(); RUN_ENTRY=(); RUN_ENV=(); LLAMA_HELP=""; IMAGE_READY=0
+FORCE_PULL=0                               # --update: тянуть образ даже если он уже есть
+WRITE_OC=0                                 # --opencode: печать в stdout; запись только с --write
+SG_LOG=""; CHILD_PGID=""; CARD=""
+
+usage() {
+    cat << 'EOF'
+Использование: start-llm [--setup|--models|--list|--status|--stop|--logs|--check|--bench|--tune|--opencode|--recreate|--update|--vulkan|--rocm|--cpu|--ollama|--build|--hf-mirror|--cleanup-old]
+
+  (без флагов)   быстрый запуск llama-server (WebUI в LAN + http://127.0.0.1:8080)
+  --setup [..]   с нуля: preflight + образ + модели + запуск (opencode отдельно)
+  --models [..]  скачать GGUF через curl с докачкой (default: coder chat fast reason)
+  --list         слоты: скачано/размер/репозиторий
+  --status       контейнер + модели + VRAM/CPU
+  --stop         остановить сервер
+  --logs [-f]    логи (-f = следить)
+  --check        preflight: GPU/CPU, группы, диск, swap, параметры сети
+  --bench [слот] замер tg/pp
+  --tune [слот]  автоподбор n-cpu-moe (только MoE)
+  --opencode     показать конфиг opencode в stdout (файлы не трогает)
+  --write        с --opencode: записать конфиг + агентов (старый → .bak)
+  --recreate     пересоздать контейнер (пресеты НЕ сбрасывает)
+  --update       обновить образ
+  --vulkan       образ ~0.5 ГБ (по умолчанию)
+  --rocm         образ ~18 ГБ (быстрее prefill)
+  --cpu          CPU-образ llama.cpp (для ноутбука без GPU)
+  --ollama       llama-server из локального ollama-образа, 0 ГБ
+  --build        локальная сборка Vulkan (без ghcr)
+  --hf-mirror    модели сначала с hf-mirror.com
+  --cleanup-old  снести ollama/openwebui (comfy/portainer целы)
+
+Модификаторы ставятся в любом месте: start-llm --models fast --hf-mirror
+  start-llm --opencode            → JSON в терминал (можно `> cfg.json`)
+  start-llm --opencode --write    → записать ~/.config/opencode (с бэкапом)
+
+Слоты:
+  ornith     Ornith-1.5-35B-A3B   ~22 ГБ  64k   экспериментальный coder-alt
+  coder      Qwen3.6-35B-A3B-MTP  ~23 ГБ  64k   основной агент (thinking+MTP)
+  coder-std  Qwen3.6-35B-A3B      ~22 ГБ  64k   то же без MTP
+  gemma      gemma-4-26B-A4B-it   ~18 ГБ  64k   daily-alt, ревью, vision
+  coder30    Qwen3-Coder-30B-A3B  ~18 ГБ  64k   быстрый кодер без think
+  reason     gpt-oss-20b          ~12 ГБ  32k   быстрый резерв, мало RAM
+  creative   DavidAU Defiant-9B    ~7 ГБ 128k   тексты/креатив
+  chat       Qwen3.5-9B +vision    ~7 ГБ 128k   повседнев
+  fast-unc   DSv4-Pro-4B-heretic   ~3 ГБ 128k   uncensored быстрый +vision
+  fim        Qwen2.5-Coder-1.5B    ~2 ГБ  32k   автодополнение (/infill)
+  fast       Qwen3.5-4B +vision    ~3 ГБ 128k   утилита, ~80 t/s
+  chat-unc   DSv4-Pro-9B-heretic   ~6 ГБ 128k   uncensored чат +vision
+EOF
+}
+
+die() { echo "Ошибка: $*" >&2; exit 1; }
+warn() { echo "[!] $*" >&2; }
+exists() { [ -n "$(docker ps -aq -f "name=^${1}$")" ]; }
+running() { [ -n "$(docker ps -q -f "name=^${1}$")" ]; }
+server_is_cpu() { docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$SERVER" 2>/dev/null | grep -qx 'LLAMA_CPU=1'; }
+mb() { echo $(( ${1:-0} / 1048576 )); }
+
+on_stop() {
+    printf '\n'
+    if [ -n "$CHILD_PGID" ]; then
+        kill -TERM -"$CHILD_PGID" 2>/dev/null
+        sleep 1
+        kill -KILL -"$CHILD_PGID" 2>/dev/null
+    fi
+    rm -f "${SG_LOG:-}"
+    echo "Прервано пользователем."
+    exit 130
+}
+trap on_stop INT TERM
+
+# ---------- система ----------
+detect_card() { local f sz best=0; for f in /sys/class/drm/card*/device/mem_info_vram_total; do
+    [ -r "$f" ] || continue; sz=$(cat "$f"); (( sz > best )) && { best=$sz; CARD="${f%/device/*}"; }; done; }
+vram() { if [ -n "$CARD" ] && [ -r "$CARD/device/mem_info_vram_used" ]; then
+    echo $(( $(cat "$CARD/device/mem_info_vram_used") / 1048576 )); else echo 0; fi; }
+
+init_gpu_args() {
+    GPU_ARGS=(--security-opt seccomp=unconfined --ipc=host)
+    (( CPU )) && return 0
+    [ -e /dev/dri ] && GPU_ARGS+=(--device=/dev/dri)
+    [ -e /dev/kfd ] && GPU_ARGS+=(--device=/dev/kfd)
+    local g gid
+    for g in video render; do
+        gid=$(getent group "$g" | cut -d: -f3)
+        [ -n "$gid" ] && GPU_ARGS+=(--group-add "$gid")
+    done; }
+
+llama_env_ok() { local e
+    e=$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$SERVER" 2>/dev/null)
+    grep -qx "STACK_REV=$STACK_REV" <<<"$e" && grep -qx "LLAMA_IMAGE=$IMAGE" <<<"$e" \
+        && grep -qx "LLAMA_BIND=$BIND" <<<"$e" \
+        && { (( ! CPU )) || grep -qx "LLAMA_CPU=1" <<<"$e"; }; }
+has_flag() { grep -q -- "$1" <<<"$LLAMA_HELP"; }
+
+wait_for_llama() { local i; for i in $(seq 1 60); do
+    curl -sf --max-time 2 "$API/models" >/dev/null && return 0; sleep 1; done; return 1; }
+
+wait_loaded() { local i; for i in $(seq 1 90); do
+    curl -s --max-time 3 "$API/models" | python3 -c 'import json,sys
+try: d=json.load(sys.stdin)
+except Exception: sys.exit(1)
+sys.exit(0 if any(m.get("id")==sys.argv[1] and (m.get("status") or {}).get("value")=="loaded" for m in d.get("data",[])) else 1)' "$1" 2>/dev/null && return 0
+    sleep 2; done; return 1; }
+
+stop_port_conflicts() { local c
+    for c in openwebui ollama llama-moe llama-ornith ollama-ornith; do
+        running "$c" && { echo "Останавливаю $c (порт/VRAM)..."; docker stop "$c" >/dev/null; }
+    done; }
+
+check_disk() { local root avail
+    root=$(docker info --format '{{.DockerRootDir}}' 2>/dev/null || echo /var/lib/docker)
+    avail=$(df -Pk "$root" | awk 'NR==2{print $4}')
+    if [ "${avail:-0}" -lt 10485760 ]; then
+        warn "на $root свободно $((avail/1048576)) ГБ — мало для образа"
+    elif [ "$FLAVOR" = rocm ] && [ "${avail:-0}" -lt 31457280 ]; then
+        warn "на $root свободно $((avail/1048576)) ГБ; ROCm-образ ~18 ГБ — впритык"
+    fi; }
+
+preflight() {
+    command -v docker >/dev/null || die "Docker не установлен (sudo apt install docker.io)"
+    docker info >/dev/null 2>&1 || die "Docker не запущен или нет доступа (группа docker + перелогин)"
+    command -v curl >/dev/null || die "нужен curl (sudo apt install curl)"
+    if (( CPU )); then
+        local mem_gb
+        mem_gb=$(awk '/MemTotal/{printf "%d", $2/1048576}' /proc/meminfo)
+        echo "CPU: $CPU_THREADS threads, RAM ${mem_gb} ГБ"
+        grep -qw avx2 /proc/cpuinfo || warn "нет AVX2 — CPU-инференс будет очень медленным"
+        grep -qw avx512f /proc/cpuinfo || warn "нет AVX-512 — это нормально, но чуть медленнее"
+        (( mem_gb < 16 )) && warn "меньше 16 ГБ RAM: большие MoE-модели не влезут"
+    else
+        [ -e /dev/dri ] || die "нет /dev/dri — проверь firmware-amd-graphics"
+        [ -e /dev/kfd ] || warn "нет /dev/kfd — ROCm не заработает (Vulkan не требует)"
+        local g
+        for g in video render; do
+            id -nG "$USER" | grep -qw "$g" || warn "$USER не в группе $g (sudo usermod -aG $g $USER + перелогин)"
+        done
+        detect_card
+        [ -n "$CARD" ] && echo "GPU: $CARD, VRAM used $(vram) MiB" || warn "VRAM в sysfs не найден"
+    fi
+    local swap=$(( $(grep SwapTotal /proc/meminfo | tr -dc 0-9) / 1048576 ))
+    (( swap > 0 )) || warn "swap=0 — при 20+ ГБ весов риск OOM (sudo apt install zram-tools)"
+    if (( ! CPU )) && running comfyui; then
+        warn "comfyui запущен — не грузи тяжёлые модели и не запускай --tune"
+    fi
+    check_disk
+    mkdir -p "$MODELS_DIR"
+    local avail=$(( $(df -Pk "$MODELS_DIR" | awk 'NR==2{print $4}') / 1048576 ))
+    (( avail < 30 )) && warn "на $MODELS_DIR свободно ${avail} ГБ (надо ~30+)"
+    echo "Образ: $SOURCE / $FLAVOR → $IMAGE"
+    if (( CPU )); then
+        echo "CPU-образ: GPU, /dev/dri и /dev/kfd не нужны"
+    elif docker image inspect "$OLLAMA_IMAGE" >/dev/null 2>&1; then
+        echo "Локальный бинарь: есть → доступен --ollama (0 ГБ)"
+    else
+        echo "Локальный бинарь: нет → доступны --vulkan / --rocm / --build"
+    fi
+    echo "Модели: ${HF_HOSTS[*]}"
+    echo "curl: обрыв если < $((MIN_SPEED/1024)) КБ/с в течение ${SPEED_TIME}с"
+    echo "docker: порог ${PULL_MIN_MB} МБ/с, замер ${PROBE}с, разогрев ${GRACE}с"
+    echo "preflight ok"; }
+
+# ---------- watchdog для docker pull ----------
+meter_pull() {
+    tr '\r' '\n' < "$SG_LOG" 2>/dev/null | awk '
+    function b(s,  n,u){ n=s+0; u=s; gsub(/[0-9.]/,"",u); u=tolower(u)
+        if(u ~ /^g/) return n*1073741824
+        if(u ~ /^m/) return n*1048576
+        if(u ~ /^k/) return n*1024
+        return n }
+    ($2=="Downloading" || $2=="Extracting") {
+        id=$1
+        for(i=1;i<=NF;i++) if ($i ~ /^[0-9.]+[A-Za-z]*\/[0-9.]+[A-Za-z]*$/) {
+            split($i,a,"/"); v=b(a[1]); if (v+0 > m[id]+0) m[id]=v
+        }
+    }
+    END{ s=0; for(k in m) s+=m[k]; printf "%.0f\n", s+0 }'
+}
+
+speed_guard() {   # $1=метр $2=цель, далее команда; 99=медленно 98=нет данных/лимит
+    local meter="$1" target="$2"; shift 2
+    SG_LOG=$(mktemp)
+    set -m
+    "$@" >"$SG_LOG" 2>&1 &
+    local pid=$!
+    set +m
+    CHILD_PGID=$pid
+    local t=0 last cur sp rc minb=$((PULL_MIN_MB * 1048576))
+    last=$($meter "$target"); last=${last:-0}
+    while kill -0 "$pid" 2>/dev/null; do
+        sleep "$PROBE"; t=$((t + PROBE))
+        cur=$($meter "$target"); cur=${cur:-0}
+        sp=$(( (cur - last) / PROBE )); (( sp < 0 )) && sp=0
+        last=$cur
+        printf '\r    %-26s %4s МБ/с   всего %6s МБ   ' "$LABEL" "$(mb "$sp")" "$(mb "$cur")"
+        if (( cur == 0 )); then
+            if (( t >= NO_DATA_MAX )); then
+                kill -TERM -"$pid" 2>/dev/null; wait "$pid" 2>/dev/null
+                printf '\n'; tail -n 5 "$SG_LOG" >&2
+                warn "$LABEL: нет данных ${NO_DATA_MAX}с — обрываю"
+                CHILD_PGID=""; rm -f "$SG_LOG"; return 98
+            fi
+        elif (( t >= GRACE && sp < minb )); then
+            if ! grep -qE 'Pull complete|Image is up to date' "$SG_LOG" 2>/dev/null; then
+                kill -TERM -"$pid" 2>/dev/null; wait "$pid" 2>/dev/null
+                printf '\n'; tail -n 5 "$SG_LOG" >&2
+                warn "$LABEL: $(mb "$sp") МБ/с < ${PULL_MIN_MB} МБ/с — обрываю"
+                CHILD_PGID=""; rm -f "$SG_LOG"; return 99
+            fi
+        fi
+        if (( t >= PULL_MAX )); then
+            kill -TERM -"$pid" 2>/dev/null; wait "$pid" 2>/dev/null
+            printf '\n'; warn "$LABEL: лимит ${PULL_MAX}с"
+            CHILD_PGID=""; rm -f "$SG_LOG"; return 98
+        fi
+    done
+    wait "$pid"; rc=$?
+    CHILD_PGID=""
+    printf '\n'
+    (( rc != 0 )) && tail -n 5 "$SG_LOG" >&2
+    rm -f "$SG_LOG"
+    return $rc
+}
+
+# ---------- образ ----------
+try_ollama() {
+    (( CPU )) && return 1
+    if ! docker image inspect "$OLLAMA_IMAGE" >/dev/null 2>&1; then
+        warn "образ $OLLAMA_IMAGE не найден локально (удалён через --cleanup-old?)"
+        return 1
+    fi
+    echo "Проверяю llama-server внутри $OLLAMA_IMAGE (0 ГБ загрузки)..."
+    local h
+    h=$(docker run --rm "${GPU_ARGS[@]}" --entrypoint /usr/lib/ollama/llama-server \
+        -e LD_LIBRARY_PATH=/usr/lib/ollama:/usr/lib/ollama/rocm_v7_2 \
+        "$OLLAMA_IMAGE" --help 2>&1)
+    grep -q -- '--models-preset' <<<"$h" || { warn "в $OLLAMA_IMAGE нет router-mode"; return 1; }
+    IMAGE="$OLLAMA_IMAGE"
+    RUN_ENTRY=(--entrypoint /usr/lib/ollama/llama-server)
+    RUN_ENV=(-e LD_LIBRARY_PATH=/usr/lib/ollama:/usr/lib/ollama/rocm_v7_2 -e HSA_OVERRIDE_GFX_VERSION=11.0.1)
+    echo "ОК: llama-server (llama.cpp) из локального образа. Ollama-сервер не используется."
+    return 0; }
+
+pull_via_mirrors() { local f p cand host rc tag
+    for f in "$@"; do
+        tag="server-$f"; [ "$f" = cpu ] && tag="server"
+        for p in "${MIRRORS[@]}"; do
+            host="${p%%/*}"
+            if ! curl -s -o /dev/null --max-time 6 "https://$host/v2/"; then
+                warn "$host недоступен — пропуск"; continue
+            fi
+            cand="$p/ggml-org/llama.cpp:$tag"
+            echo "→ $cand"
+            LABEL="$host"
+            speed_guard meter_pull - docker pull "$cand"; rc=$?
+            if (( rc == 0 )); then
+                IMAGE="ghcr.io/ggml-org/llama.cpp:$tag"; FLAVOR="$f"
+                docker tag "$cand" "$IMAGE"
+                [ "$cand" != "$IMAGE" ] && docker rmi "$cand" >/dev/null 2>&1
+                echo "Образ получен: $IMAGE"; return 0
+            fi
+            (( rc == 99 || rc == 98 )) || warn "$host: ошибка pull"
+        done
+    done
+    return 1; }
+
+build_vulkan() {
+    echo "Собираю llama.cpp Vulkan локально (~10 мин, ghcr не нужен)..."
+    local d; d=$(mktemp -d)
+    cat > "$d/Dockerfile" <<'EOF'
+ARG BASE=debian:trixie-slim
+FROM ${BASE} AS build
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential cmake git ca-certificates pkg-config libvulkan-dev glslc libcurl4-openssl-dev \
+ && rm -rf /var/lib/apt/lists/*
+RUN git clone --depth 1 https://github.com/ggml-org/llama.cpp /src
+WORKDIR /src
+RUN cmake -B build -DGGML_VULKAN=ON -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF \
+      -DCMAKE_BUILD_TYPE=Release -DLLAMA_CURL=ON \
+ && cmake --build build -j"$(nproc)" --target llama-server
+FROM ${BASE}
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libvulkan1 mesa-vulkan-drivers libcurl4 libgomp1 ca-certificates curl \
+ && rm -rf /var/lib/apt/lists/*
+COPY --from=build /src/build/bin/llama-server /usr/local/bin/llama-server
+ENV VK_DRIVER_FILES=/usr/share/vulkan/icd.d/radeon_icd.x86_64.json
+ENTRYPOINT ["/usr/local/bin/llama-server"]
+EOF
+    if docker build --build-arg BASE="$DEBIAN_BASE" -t llama-local:vulkan "$d"; then
+        IMAGE=llama-local:vulkan; FLAVOR=vulkan; rm -rf "$d"; return 0
+    fi
+    rm -rf "$d"; return 1; }
+
+ensure_image() {
+    [ "$IMAGE_READY" = 1 ] && return 0
+    init_gpu_args
+    if [ "$SOURCE" != build ] && (( ! FORCE_PULL )) &&
+       docker image inspect "$IMAGE" >/dev/null 2>&1; then
+        IMAGE_READY=1; return 0
+    fi
+    if (( CPU )) && [ "$SOURCE" = ollama ]; then
+        die "CPU-режим не использует ollama/rocm: убери --ollama"
+    fi
+    if [ "$SOURCE" = auto ] || [ "$SOURCE" = ollama ]; then
+        if try_ollama; then IMAGE_READY=1; return 0; fi
+        [ "$SOURCE" = ollama ] && die "нет $OLLAMA_IMAGE. Варианты: --vulkan (~0.5 ГБ), --build, --rocm (~18 ГБ)"
+    fi
+    if [ "$SOURCE" != build ]; then
+        check_disk
+        if (( CPU )); then
+            if pull_via_mirrors cpu; then IMAGE_READY=1; return 0; fi
+        elif pull_via_mirrors "$FLAVOR" vulkan; then
+            IMAGE_READY=1; return 0
+        fi
+        warn "зеркала медленные/недоступны — пробую локальную сборку"
+    fi
+    if (( CPU )); then
+        die "CPU-образ не получен: проверь сеть или повтори start-llm --cpu --update"
+    fi
+    if build_vulkan; then IMAGE_READY=1; return 0; fi
+    die "образ не получен: start-llm --build или PULL_MIN_MB=1 start-llm"; }
+
+# ---------- модели ----------
+main_gguf() { local d="$MODELS_DIR/$1" pat f
+    for pat in '*Q4_K_XL*.gguf' '*Q4_K_M*.gguf' '*.gguf'; do
+        f=$(find "$d" -maxdepth 2 -type f -name "$pat" \
+            ! -name '*mmproj*' ! -name 'mtp-*' ! -name '*imatrix*' 2>/dev/null | sort | head -1)
+        [ -n "$f" ] && { echo "$f"; return 0; }
+    done; return 1; }
+present() { [ -n "$(main_gguf "$1")" ]; }
+
+dl_spec() { case "$1" in
+    coder)     echo "unsloth/Qwen3.6-35B-A3B-MTP-GGUF|Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf|" ;;
+    coder-std) echo "unsloth/Qwen3.6-35B-A3B-GGUF|Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf|" ;;
+    coder30)   echo "unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF|Qwen3-Coder-30B-A3B-Instruct-UD-Q4_K_XL.gguf|" ;;
+    chat)      echo "unsloth/Qwen3.5-9B-GGUF|Qwen3.5-9B-Q4_K_M.gguf|mmproj-F16.gguf" ;;
+    fast)      echo "unsloth/Qwen3.5-4B-GGUF|Qwen3.5-4B-Q4_K_M.gguf|mmproj-F16.gguf" ;;
+    reason)    echo "ggml-org/gpt-oss-20b-GGUF|gpt-oss-20b-MXFP4.gguf|" ;;
+    ornith)    echo "ornith-ai/Ornith-1.5-35B-A3B-GGUF|Ornith-1.5-35B-Q4_K_M.gguf|" ;;
+    chat-unc)  echo "mradermacher/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic-GGUF|DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic.Q4_K_M.gguf|DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic.mmproj-Q8_0.gguf" ;;
+    fast-unc)  echo "mradermacher/DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic-GGUF|DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic.Q4_K_M.gguf|DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic.mmproj-Q8_0.gguf" ;;
+    gemma)     echo "unsloth/gemma-4-26B-A4B-it-GGUF|gemma-4-26B-A4B-it-UD-Q4_K_XL.gguf|mmproj-F16.gguf" ;;
+    creative)  echo "DavidAU/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP-GGUF|Qwen3.5-9B-The-Defiant-Fable-Uncnr-Heretic-NEO-MAX-MTP-Q4_K_M.gguf|" ;;
+    fim)       echo "Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF|qwen2.5-coder-1.5b-instruct-q8_0.gguf|" ;;
+    *) return 1 ;; esac; }
+
+slot_gb() { case "$1" in
+    coder) echo 23;; coder-std) echo 22;; coder30) echo 18;; chat) echo 7;;
+    fast) echo 3;; reason) echo 12;; ornith) echo 22;; chat-unc) echo 6;;
+    fast-unc) echo 3;; gemma) echo 18;; creative) echo 7;; fim) echo 2;; *) echo 0;; esac; }
+
+fetch_file() {   # url dest — curl с докачкой и обрывом по скорости
+    local url="$1" dest="$2" rc=0 want have
+    if [ -s "$dest" ]; then echo "  ✓ $(basename "$dest") (уже есть)"; return 0; fi
+    echo "  ↓ $(basename "$dest")"
+    curl -L --fail --connect-timeout 15 --retry 3 --retry-delay 3 \
+         --speed-limit "$MIN_SPEED" --speed-time "$SPEED_TIME" \
+         -C - -o "$dest.part" "$url" || rc=$?
+    if (( rc == 33 )); then                       # сервер не умеет Range
+        rm -f "$dest.part"
+        curl -L --fail --connect-timeout 15 --retry 3 \
+             --speed-limit "$MIN_SPEED" --speed-time "$SPEED_TIME" \
+             -o "$dest.part" "$url" || rc=$?
+    fi
+    if (( rc == 0 )); then mv -f "$dest.part" "$dest"; return 0; fi
+    if [ -s "$dest.part" ]; then                  # возможно, уже докачано (416)
+        want=$(curl -sIL --max-time 20 "$url" | awk 'tolower($1)=="content-length:"{n=$2} END{gsub(/\r/,"",n); print n+0}')
+        have=$(stat -c%s "$dest.part" 2>/dev/null || echo 0)
+        if (( want > 0 && have >= want )); then mv -f "$dest.part" "$dest"; echo "  ✓ докачано"; return 0; fi
+    fi
+    case $rc in
+        28) warn "обрыв: < $((MIN_SPEED/1024)) КБ/с за ${SPEED_TIME}с";;
+        22) warn "HTTP-ошибка (404/403/416)";;
+        35|60) warn "TLS/сертификат";;
+        7)  warn "не соединился";;
+        *)  warn "curl rc=$rc";;
+    esac
+    return 1
+}
+
+pull_models() {
+    mkdir -p "$MODELS_DIR"
+    local targets=("$@"); [ ${#targets[@]} -eq 0 ] && targets=("${DEFAULT_MODELS[@]}")
+    [ "${targets[0]}" = "all" ] && targets=("${NAMES[@]}")
+    local t need=0
+    for t in "${targets[@]}"; do
+        dl_spec "$t" >/dev/null || die "неизвестный слот: $t (см. start-llm --list)"
+        present "$t" || need=$((need + $(slot_gb "$t")))
+    done
+    local avail=$(( $(df -Pk "$MODELS_DIR" | awk 'NR==2{print $4}') / 1048576 ))
+    echo "Нужно скачать ~${need} ГБ, свободно ${avail} ГБ"
+    (( avail < need + 5 )) && warn "места впритык — убери лишние слоты"
+    local repo file mm host f ok
+    for t in "${targets[@]}"; do
+        IFS='|' read -r repo glob mm <<< "$(dl_spec "$t")"
+        file="$glob"
+        echo; echo "=== $t ($repo) ==="; mkdir -p "$MODELS_DIR/$t"
+        for f in "$file" $mm; do
+            ok=0
+            for host in "${HF_HOSTS[@]}"; do
+                if fetch_file "$host/$repo/resolve/main/$f" "$MODELS_DIR/$t/$f"; then ok=1; break; fi
+                warn "$host не отдал — пробую следующий"
+            done
+            (( ok )) || warn "$t: $f не скачан (повтори --models $t, докачается)"
+        done
+    done
+    generate_presets; }
+
+generate_presets() { mkdir -p "$CONFIG_DIR"; local tmp="$PRESETS.tmp" n=0 t mm
+    if (( CPU )); then
+        cat > "$tmp" <<EOF
+version = 1
+[*]
+jinja = true
+flash-attn = off
+threads = $CPU_THREADS
+threads-batch = $CPU_THREADS
+n-gpu-layers = 0
+parallel = 1
+batch-size = 512
+ubatch-size = 256
+cache-ram = 1024
+repeat-penalty = 1.0
+; CPU: без n-cpu-moe и speculative MTP; контекст урезан под RAM ноутбука.
+EOF
+    else
+        cat > "$tmp" <<'EOF'
+version = 1
+[*]
+jinja = true
+flash-attn = on
+threads = 6
+threads-batch = 6
+n-gpu-layers = 99
+parallel = 1
+batch-size = 1024
+ubatch-size = 512
+cache-ram = 2048
+repeat-penalty = 1.0
+; ctx-size выбран под 12 ГБ VRAM (RX 7700 XT) по факту замера, не «на глаз»:
+; Qwen3.5/3.6 гибридные (SSM + full attention каждые 4 слоя), поэтому KV дешёвый.
+; cache-type-k/v = q8_0 экономит половину VRAM под контекст; если вывод «каша» —
+; замените q8_0 на f16, но тогда ctx-size придётся снизить вдвое.
+; Больше контекста = дольше prefill, поэтому агентные MoE держим на 64k.
+EOF
+    fi
+    for t in "${NAMES[@]}"; do
+        present "$t" || continue
+        mm=$(find "$MODELS_DIR/$t" -maxdepth 2 -type f -name '*mmproj*.gguf' 2>/dev/null | sort | head -1)
+        { echo; echo "[$t]"; echo "model = /models/$t/$(basename "$(main_gguf "$t")")"
+          [ -n "$mm" ] && echo "mmproj = /models/$t/$(basename "$mm")"
+          case "$t" in
+            coder) cat <<'S'
+ctx-size = 65536
+n-cpu-moe = 34
+cache-type-k = q8_0
+cache-type-v = q8_0
+spec-type = draft-mtp
+spec-draft-n-max = 2
+temp = 0.6
+top-p = 0.95
+top-k = 20
+min-p = 0.0
+presence-penalty = 0.0
+load-on-startup = true
+S
+            ;;
+            coder-std) cat <<'S'
+ctx-size = 65536
+n-cpu-moe = 34
+cache-type-k = q8_0
+cache-type-v = q8_0
+temp = 0.6
+top-p = 0.95
+top-k = 20
+min-p = 0.0
+presence-penalty = 0.0
+S
+            ;;
+            coder30) cat <<'S'
+ctx-size = 65536
+n-cpu-moe = 34
+cache-type-k = q8_0
+cache-type-v = q8_0
+temp = 0.7
+top-p = 0.8
+top-k = 20
+min-p = 0.0
+presence-penalty = 0.0
+S
+            ;;
+            ornith) cat <<'S'
+ctx-size = 65536
+n-cpu-moe = 34
+cache-type-k = q8_0
+cache-type-v = q8_0
+temp = 0.6
+top-p = 0.95
+top-k = 20
+presence-penalty = 0.0
+; если тулзы сыплют сырым XML — раскомментируй фикс-шаблон:
+; chat-template-file = /models/ornith/chat_template.jinja
+S
+            ;;
+            chat) cat <<'S'
+ctx-size = 131072
+cache-type-k = q8_0
+cache-type-v = q8_0
+reasoning = on
+temp = 1.0
+top-p = 0.95
+top-k = 20
+S
+            ;;
+            fast) cat <<'S'
+ctx-size = 131072
+temp = 0.7
+top-p = 0.8
+top-k = 20
+presence-penalty = 1.5
+S
+            ;;
+            chat-unc) cat <<'S'
+ctx-size = 131072
+cache-type-k = q8_0
+cache-type-v = q8_0
+temp = 0.7
+top-p = 0.8
+top-k = 20
+presence-penalty = 0.0
+S
+            ;;
+            fast-unc) cat <<'S'
+ctx-size = 131072
+temp = 0.7
+top-p = 0.8
+top-k = 20
+presence-penalty = 0.0
+S
+            ;;
+            gemma) cat <<'S'
+ctx-size = 65536
+n-cpu-moe = 16
+cache-type-k = q8_0
+cache-type-v = q8_0
+temp = 1.0
+top-p = 0.95
+top-k = 64
+; MTP-драфт качается отдельно, потом раскомментируй:
+; spec-type = draft-mtp
+; spec-draft-model = /models/gemma/mtp-gemma-4-26B-A4B-it.gguf
+S
+            ;;
+            reason) cat <<'S'
+ctx-size = 32768
+n-cpu-moe = 8
+temp = 1.0
+top-p = 1.0
+top-k = 0
+chat-template-kwargs = {"reasoning_effort": "medium"}
+; 64k тут не влезает: веса MXFP4 занимают почти всю VRAM. Нужен длинный
+; контекст — поднимите n-cpu-moe (эксперты в RAM) и только потом ctx-size.
+S
+            ;;
+            creative) cat <<'S'
+ctx-size = 131072
+cache-type-k = q8_0
+cache-type-v = q8_0
+spec-type = draft-mtp
+spec-draft-n-max = 2
+temp = 0.7
+top-p = 0.95
+top-k = 20
+S
+            ;;
+            fim) cat <<'S'
+ctx-size = 32768
+jinja = false
+temp = 0.2
+top-p = 0.95
+; 32768 — родной максимум Qwen2.5-Coder-1.5B
+S
+            ;;
+          esac
+        } >> "$tmp"
+        n=$((n+1))
+    done
+    if (( CPU )); then
+        awk '
+        /^\[/ { sec=$0 }
+        /^load-on-startup = / { next }
+        /^n-cpu-moe = / { next }
+        /^; 64k тут не влезает/ { next }
+        /^; контекст — поднимите n-cpu-moe/ { next }
+        /^spec-type = / { next }
+        /^spec-draft-/ { next }
+        /^ctx-size = / {
+            if (sec ~ /^\[(coder|coder-std|coder30|ornith|gemma|reason)\]$/)
+                print "ctx-size = 16384"
+            else
+                print "ctx-size = 32768"
+            next
+        }
+        { print }' "$tmp" > "$tmp.cpu" && mv "$tmp.cpu" "$tmp"
+    fi
+    mv "$tmp" "$PRESETS"; echo "$(basename "$PRESETS"): моделей $n"; }
+
+set_ncmoe() { awk -v a="[$1]" -v v="$2" '
+    $0==a {insec=1; print; next}
+    /^\[/ {insec=0}
+    insec && /^n-cpu-moe = / {print "n-cpu-moe = " v; next}
+    {print}' "$PRESETS" > "$PRESETS.tmp" && mv "$PRESETS.tmp" "$PRESETS"; }
+
+ensure_server() { stop_port_conflicts
+    if (( ! CPU )) && running comfyui; then
+        warn "comfyui запущен и держит VRAM: тяжёлый слот может не влезть (docker stop comfyui)"
+    fi
+    mkdir -p "$MODELS_DIR" "$CONFIG_DIR"
+    ensure_image
+    [ -f "$PRESETS" ] || generate_presets
+    if ! grep -q '^model = ' "$PRESETS" 2>/dev/null; then
+        echo
+        echo "Образ готов ($IMAGE), но GGUF-моделей нет. Скачай хотя бы одну:"
+        echo "  start-llm --models fast    # ~3 ГБ, ~13 мин на 4 МБ/с"
+        echo "  start-llm --models         # ~45 ГБ, базовый набор"
+        return 0
+    fi
+    if exists "$SERVER" && ! llama_env_ok; then
+        echo "Конфигурация/образ изменились — пересоздаю $SERVER..."
+        docker rm -f "$SERVER" >/dev/null
+    fi
+    if exists "$SERVER"; then
+        running "$SERVER" || { echo "Запускаю $SERVER..."; docker start "$SERVER" >/dev/null; }
+        return
+    fi
+    LLAMA_HELP=$(docker run --rm "${GPU_ARGS[@]}" "${RUN_ENTRY[@]}" "${RUN_ENV[@]}" "$IMAGE" --help 2>&1 || true)
+    has_flag --models-preset || die "образ $IMAGE без router-mode: start-llm --build"
+    local sargs=(--host 0.0.0.0 --port 8080 --models-preset "/config/$(basename "$PRESETS")" --models-max 1)
+    has_flag --models-memory-margin && sargs+=(--models-memory-margin 512)
+    has_flag --sleep-idle-seconds   && sargs+=(--sleep-idle-seconds 1800)
+    has_flag --metrics              && sargs+=(--metrics)
+    echo "Создаю контейнер $SERVER ($IMAGE)..."
+    docker run -d --name "$SERVER" "${GPU_ARGS[@]}" "${RUN_ENTRY[@]}" "${RUN_ENV[@]}" \
+        --log-opt max-size=20m --log-opt max-file=3 \
+        -v "$MODELS_DIR":/models:ro -v "$CONFIG_DIR":/config:ro \
+        -p "$BIND:$PORT:8080" --restart unless-stopped \
+        -e "STACK_REV=$STACK_REV" -e "LLAMA_IMAGE=$IMAGE" -e "LLAMA_BIND=$BIND" \
+        -e "LLAMA_CPU=$CPU" "$IMAGE" "${sargs[@]}" >/dev/null \
+        || die "не удалось создать контейнер $SERVER"; }
+
+tune() { local alias="${1:-coder}" k best u start
+    if (( CPU )) || server_is_cpu; then
+        die "CPU-режим: --tune не нужен, VRAM и n-cpu-moe здесь нет"
+    fi
+    running "$SERVER" || die "сервер не запущен (start-llm)"
+    running comfyui && die "останови comfyui перед тюнингом VRAM"
+    present "$alias" || die "слот $alias не скачан"
+    start=$(awk -v a="[$alias]" '$0==a{f=1;next}/^\[/{f=0}f&&/^n-cpu-moe = /{print $3}' "$PRESETS")
+    [ -n "$start" ] || die "у слота $alias нет n-cpu-moe (не MoE) — тюнить нечего"
+    detect_card; best=$start
+    for k in $(seq "$start" -4 8); do
+        set_ncmoe "$alias" "$k"
+        curl -s "$API/models?reload=1" >/dev/null
+        curl -s -X POST "$API/models/load" -H 'Content-Type: application/json' -d "{\"model\":\"$alias\"}" >/dev/null
+        wait_loaded "$alias" || { warn "n-cpu-moe=$k не загрузилась (OOM)"; break; }
+        u=$(vram); echo "n-cpu-moe=$k → VRAM ${u} MiB"
+        [ "$u" -gt "$VRAM_LIMIT" ] && break
+        best=$k
+        curl -s -X POST "$API/models/unload" -H 'Content-Type: application/json' -d "{\"model\":\"$alias\"}" >/dev/null
+        sleep 2
+    done
+    set_ncmoe "$alias" "$best"
+    curl -s "$API/models?reload=1" >/dev/null
+    curl -s -X POST "$API/models/load" -H 'Content-Type: application/json' -d "{\"model\":\"$alias\"}" >/dev/null
+    echo "ИТОГ: $alias n-cpu-moe=$best. Проверь: start-llm --bench $alias"; }
+
+bench() { local m="${1:-coder}"
+    running "$SERVER" || die "сервер не запущен"
+    present "$m" || die "слот $m не скачан"
+    echo "Бенч $m (первый запрос грузит модель, терпи)..."
+    curl -s --max-time 600 "$API/v1/chat/completions" -H 'Content-Type: application/json' \
+        -d "{\"model\":\"$m\",\"messages\":[{\"role\":\"user\",\"content\":\"Напиши функцию quicksort на Python и краткий тест.\"}],\"max_tokens\":256,\"stream\":false}" \
+        | python3 -c 'import json,sys
+d=json.load(sys.stdin); t=d.get("timings") or {}
+print("prompt: %.1f t/s | gen: %.1f t/s" % (t.get("prompt_per_second",0), t.get("predicted_per_second",0)))' 2>/dev/null \
+        || warn "не удалось снять timings (смотри start-llm --logs)"
+    if (( CPU )) || server_is_cpu; then
+        echo "CPU: $CPU_THREADS threads"
+    else
+        detect_card; echo "VRAM used: $(vram) MiB"
+    fi; }
+
+oc_primary() { local p
+    for p in "${PRIMARY_ORDER[@]}"; do present "$p" && { echo "$p"; return 0; }; done
+    return 1; }
+
+# только печать в stdout — ничего не пишет на диск (можно `start-llm --opencode > cfg.json`)
+oc_json() { local primary t entries="" ctx img reason provider="llama.cpp (RX 7700 XT)" cpu_mode=$CPU
+    server_is_cpu && cpu_mode=1
+    (( cpu_mode )) && provider="llama.cpp (CPU)"
+    primary=$(oc_primary) || die "нет моделей для opencode (start-llm --models)"
+    for t in "${NAMES[@]}"; do present "$t" || continue
+        if (( cpu_mode )); then
+            case "$t" in
+                coder|coder-std|coder30|ornith|gemma|reason) ctx=16384 ;;
+                *) ctx=32768 ;;
+            esac
+        else
+            case "$t" in
+                coder|coder-std|coder30|ornith|gemma) ctx=65536 ;;
+                chat|chat-unc|creative|fast|fast-unc) ctx=131072 ;;
+                *) ctx=32768 ;;
+            esac
+        fi
+        case "$t" in chat|fast|chat-unc|fast-unc|gemma) img='["text","image"]';; *) img='["text"]';; esac
+        case "$t" in coder|coder-std|ornith|chat|gemma|reason|creative) reason=',"compatibility":{"reasoningField":"reasoning_content"}';; *) reason='';; esac
+        entries+="\"$t\":{\"name\":\"$t\",\"capabilities\":{\"tools\":true,\"input\":$img,\"output\":[\"text\"]},\"limit\":{\"context\":$ctx,\"output\":16384}$reason},"
+    done
+    cat <<EOF
+{
+  "\$schema": "https://opencode.ai/config.json",
+  "model": "local/$primary",
+  "default_agent": "build",
+  "plugins": ["-opencode.provider.ollama", "-opencode.provider.lmstudio", "-opencode.provider.vllm"],
+  "permissions": [
+    { "action": "shell", "resource": "sudo *", "effect": "deny" },
+    { "action": "shell", "resource": "rm -rf *", "effect": "deny" },
+    { "action": "shell", "resource": "git push*", "effect": "ask" }
+  ],
+  "providers": {
+    "local": {
+      "name": "$provider",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": { "baseURL": "$API/v1", "headerTimeout": 600000 },
+      "models": { ${entries%,} }
+    }
+  },
+  "agents": {
+    "build": { "model": "local/$primary", "request": { "body": { "temperature": 0.6, "top_p": 0.95 } } },
+    "plan": { "model": "local/$primary", "request": { "body": { "temperature": 0.6 } } },
+    "general": { "model": "local/$primary" },
+    "explore": { "model": "local/$primary" },
+    "title": { "model": "local/$primary" },
+    "summary": { "model": "local/$primary" },
+    "compaction": { "model": "local/$primary" }
+  }
+}
+EOF
+}
+
+write_opencode() { mkdir -p "$OC_DIR/agents"
+    [ -f "$OC_DIR/opencode.json" ] && cp "$OC_DIR/opencode.json" "$OC_DIR/opencode.json.bak.$(date +%s)"
+    oc_json > "$OC_DIR/opencode.json"
+    cat > "$OC_DIR/agents/review.md" <<'EOF'
+---
+description: Ревью изменений — баги, регрессии, безопасность. Только чтение.
+mode: subagent
+permissions:
+  - action: edit
+    resource: "*"
+    effect: deny
+  - action: shell
+    resource: "*"
+    effect: deny
+  - action: shell
+    resource: "git diff*"
+    effect: allow
+  - action: shell
+    resource: "git log*"
+    effect: allow
+steps: 12
+---
+Ты строгий ревьюер. Смотри git diff и указанные файлы. Ищи логические ошибки, гонки,
+утечки, инъекции, необработанные ошибки, сломанные контракты, отсутствующие тесты.
+Формат: critical/major/minor, файл:строка, почему баг, минимальный фикс. Файлы не правь.
+EOF
+    cat > "$OC_DIR/agents/tests.md" <<'EOF'
+---
+description: Гоняет тесты и линтеры, чинит падения минимальными правками.
+mode: subagent
+permissions:
+  - action: shell
+    resource: "*"
+    effect: ask
+  - action: shell
+    resource: "pytest*"
+    effect: allow
+  - action: shell
+    resource: "npm test*"
+    effect: allow
+  - action: shell
+    resource: "npm run lint*"
+    effect: allow
+  - action: shell
+    resource: "go test*"
+    effect: allow
+  - action: shell
+    resource: "cargo test*"
+    effect: allow
+steps: 16
+---
+Определи фреймворк, запусти тесты и линтер. При падениях найди причину, внеси
+минимальный фикс, перезапусти. Тесты не отключай и не удаляй. Отчёт: что запускал,
+что падало, что исправил.
+EOF
+    echo "opencode записан: $OC_DIR (primary=$(oc_primary))"; }
+
+show_opencode() { oc_json
+    echo "(агенты review/tests в stdout не выводятся: start-llm --opencode --write)" >&2; }
+
+list_slots() { local t sz
+    # printf "%-10s" с кириллицей считает байты — шапка выровнена вручную
+    printf "СЛОТ       НА ДИСКЕ     РЕПОЗИТОРИЙ\n"
+    for t in "${NAMES[@]}"; do
+        if present "$t"; then sz=$(du -sh "$MODELS_DIR/$t" 2>/dev/null | cut -f1); else sz="—"; fi
+        printf "%-10s %-12s %s\n" "$t" "$sz" "$(dl_spec "$t" | cut -d'|' -f1)"
+    done
+    echo
+    echo "Скачать: start-llm --models <слоты|all>   (по умолчанию: ${DEFAULT_MODELS[*]})"
+    echo "Модели: $MODELS_DIR   Пресеты: $PRESETS"; }
+
+show_status() {
+    docker ps -a --filter "name=^${SERVER}$" --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
+    if running "$SERVER"; then
+        echo; echo "Модели (router):"
+        curl -s --max-time 3 "$API/models" | python3 -c 'import json,sys
+try: d=json.load(sys.stdin)
+except Exception: sys.exit(0)
+for m in d.get("data",[]): print("  %-10s %s" % (m.get("id","?"), (m.get("status") or {}).get("value","?")))' 2>/dev/null || true
+        if (( CPU )) || server_is_cpu; then
+            echo; echo "CPU: $CPU_THREADS threads"
+        else
+            detect_card; echo; echo "VRAM used: $(vram) MiB"
+        fi
+    fi; }
+
+stop_all() { running "$SERVER" && { echo "Останавливаю $SERVER..."; docker stop "$SERVER" >/dev/null; }; }
+show_logs() { if [ "${1:-}" = "-f" ]; then docker logs -f --tail 40 "$SERVER" 2>&1;
+    else docker logs --tail 40 "$SERVER" 2>&1; fi; }
+
+cleanup_old() {
+    warn "после удаления образа ollama путь --ollama (0 ГБ) станет недоступен"
+    echo "Удаляю ollama/openwebui (comfyui и portainer НЕ трогаю)..."
+    docker rm -f ollama openwebui 2>/dev/null || true
+    docker rmi ollama/ollama:rocm openwebui/open-webui:latest 2>/dev/null || true
+    echo "Готово. Место:"; df -h /var /home; }
+
+setup_all() {
+    preflight
+    ensure_image
+    pull_models "$@"
+    ensure_server
+    if running "$SERVER" && wait_for_llama; then
+        echo "llama-server работает."
+        echo "opencode: конфиг не трогаю. Показать: start-llm --opencode | записать: start-llm --opencode --write"
+        echo
+        echo "WebUI: http://$LAN_IP:$PORT (LAN)   http://127.0.0.1:$PORT (локально)"
+        echo "API:   http://$LAN_IP:$PORT/v1"
+        echo "Дальше: start-llm --bench ${1:-coder}  |  start-llm --tune ${1:-coder}"
+    else
+        echo "Сервер не поднялся — смотри: start-llm --logs"
+    fi; }
+
+case "${1:-}" in --help|-h|help) usage; exit 0 ;; esac
+command -v docker >/dev/null || die "Docker не установлен"
+docker info >/dev/null 2>&1 || die "Docker не запущен"
+
+# модификаторы можно ставить в любом месте
+ARGS=()
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --ollama|--reuse) CPU=0; SOURCE=ollama; shift ;;
+        --vulkan)  CPU=0; FLAVOR=vulkan; IMAGE="ghcr.io/ggml-org/llama.cpp:server-vulkan"; SOURCE=pull; shift ;;
+        --rocm)    CPU=0; FLAVOR=rocm;   IMAGE="ghcr.io/ggml-org/llama.cpp:server-rocm";   SOURCE=pull; shift ;;
+        --cpu)     CPU=1; FLAVOR=cpu;    IMAGE="ghcr.io/ggml-org/llama.cpp:server";        SOURCE=pull; shift ;;
+        --build)   CPU=0; SOURCE=build; shift ;;
+        --hf-mirror) HF_HOSTS=("https://hf-mirror.com" "https://huggingface.co"); shift ;;
+        --write|-w) WRITE_OC=1; shift ;;
+        --image)   shift; [ $# -ge 1 ] || die "--image требует ref"; IMAGE="$1"; SOURCE=pull; shift ;;
+        *) ARGS+=("$1"); shift ;;
+    esac
+done
+set -- ${ARGS[@]+"${ARGS[@]}"}
+(( CPU )) && PRESETS="$CONFIG_DIR/presets-cpu.ini"
+
+case "${1:-}" in
+    "")            ;;
+    --setup)       shift; setup_all "$@"; exit 0 ;;
+    --models)      shift; pull_models "$@"; exit 0 ;;
+    --list)        list_slots; exit 0 ;;
+    --check)       preflight; exit 0 ;;
+    --status)      show_status; exit 0 ;;
+    --stop)        stop_all; exit 0 ;;
+    --logs)        shift; show_logs "${1:-}"; exit 0 ;;
+    --bench)       shift; bench "${1:-coder}"; exit 0 ;;
+    --tune)        shift; tune "${1:-coder}"; exit 0 ;;
+    --opencode)    if (( WRITE_OC )); then write_opencode; else show_opencode; fi; exit 0 ;;
+    --recreate)    docker rm -f "$SERVER" >/dev/null 2>&1 || true ;;
+    --update)      SOURCE=pull; IMAGE_READY=0; FORCE_PULL=1; ensure_image; docker rm -f "$SERVER" >/dev/null 2>&1 || true ;;
+    --cleanup-old) cleanup_old; exit 0 ;;
+    *)             usage; exit 1 ;;
+esac
+
+ensure_server
+
+if running "$SERVER"; then
+    if wait_for_llama; then
+        echo "llama-server работает."
+    else
+        echo "Внимание: сервер не отвечает, смотрите: start-llm --logs"
+    fi
+    echo
+    echo "WebUI:      http://$LAN_IP:$PORT (LAN)   http://127.0.0.1:$PORT (локально)"
+    echo "OpenAI API: http://$LAN_IP:$PORT/v1"
+    [ "$BIND" = "0.0.0.0" ] || echo "Внимание: BIND=$BIND — из LAN не открыт"
+    echo "Пресеты:    $PRESETS"
+    echo "Слоты:      start-llm --list   |   opencode: start-llm --opencode"
+else
+    echo "Контейнер не запущен — сначала скачай модель: start-llm --models fast"
+fi

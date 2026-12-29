@@ -115,7 +115,6 @@ main_menu() {
     printf '  %s3%s) Разлинковать   %s— убрать симлинки из $HOME%s\n' "$G" "$R" "$D" "$R"
     printf '  %s4%s) Допы           %s— Tide, Yazi, npm, LAMP, Node.js, Laravel, бэкпорты%s\n' "$G" "$R" "$D" "$R"
     printf '  %s5%s) Деинсталлятор  %s— снести BSPWM/Sway и лишние пакеты%s\n' "$G" "$R" "$D" "$R"
-    printf '  %s6%s) Ярлыки .desktop %s— слинковать .desktop приложений в ~/.local/share/applications%s\n' "$G" "$R" "$D" "$R"
     printf '  %s0%s) Выход\n' "$G" "$R"
 }
 
@@ -138,7 +137,6 @@ while :; do
                 run ./scripts/uninstall-bspwm-sway.sh
             fi
             ;;
-        6) run ./scripts/link-desktop.sh ;;
         0|q|Q) exit 0 ;;
         *) printf '%sНет такого пункта%s\n' "$Y" "$R"; sleep 1 ;;
     esac

@@ -59,11 +59,6 @@ done
 
 chmod +x "$DOTFILES"/local/bin/* 2>/dev/null || true
 
-# .desktop-ярлыки приложений -> ~/.local/share/applications
-if [ -x "$DOTFILES/scripts/link-desktop.sh" ]; then
-    "$DOTFILES/scripts/link-desktop.sh"
-fi
-
 # GTK: систему не навязываем — в GNOME/KDE её выбирает система;
 # курсор Bibata держим одинаковым во всех сессиях.
 if command -v gsettings >/dev/null 2>&1; then

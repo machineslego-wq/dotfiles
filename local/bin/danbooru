@@ -17,6 +17,9 @@ usage() {
   danbooru models          — список моделей
   danbooru install [args]  — установка/выбор модели
   danbooru install-docker  — установка в существующий Docker-контейнер
+  danbooru install-desktop — установить .desktop-ярлык и иконку из репо проекта
+  danbooru uninstall-desktop — снять ярлык и иконку проекта
+  danbooru desktop-status  — показать состояние ярлыка/иконки
   danbooru folder [args]   — tag-folder.sh (обработка папки)
   danbooru tag [args]      — tagger.py напрямую
   danbooru rename [args]   — rename-media.sh
@@ -26,6 +29,7 @@ usage() {
 Примеры:
   danbooru
   danbooru setup
+  danbooru install-desktop
   danbooru folder "/path/to/media" --resume
   danbooru tag "/path/to/image.jpg"
   danbooru rename many "/path/to/folder" --template "{seq}_{name_tags_block}{base}" --order mtime --start-index 0
@@ -52,6 +56,27 @@ case "$cmd" in
         ;;
     check|models|install|install-docker|docker-install)
         exec bash "$PROJECT/setup-tagger.sh" "$cmd" "$@"
+        ;;
+    install-desktop|desktop-install)
+        [ -x "$PROJECT/install-desktop.sh" ] || {
+            echo "ОШИБКА: нет $PROJECT/install-desktop.sh" >&2
+            exit 1
+        }
+        exec "$PROJECT/install-desktop.sh" install
+        ;;
+    uninstall-desktop|desktop-uninstall)
+        [ -x "$PROJECT/install-desktop.sh" ] || {
+            echo "ОШИБКА: нет $PROJECT/install-desktop.sh" >&2
+            exit 1
+        }
+        exec "$PROJECT/install-desktop.sh" uninstall
+        ;;
+    desktop-status)
+        [ -x "$PROJECT/install-desktop.sh" ] || {
+            echo "ОШИБКА: нет $PROJECT/install-desktop.sh" >&2
+            exit 1
+        }
+        exec "$PROJECT/install-desktop.sh" status
         ;;
     folder)
         exec "$PROJECT/tag-folder.sh" "$@"

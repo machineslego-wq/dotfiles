@@ -19,11 +19,8 @@ Swaylock, XDG-порталов и скрипты райса живут отде�
 | `config/<pkg>/` | конфиг приложения, симлинк `~/.config/<pkg>` |
 | `config/GIMP/3.0/themes/TokyoNight/` | тема GIMP (симлинк только темы) |
 | `local/bin/<cmd>` | пользовательские команды, симлинк `~/.local/bin/<cmd>` |
-| `local/share/applications/*.desktop` | ярлыки приложений, симлинк в `~/.local/share/applications` |
-| `local/share/icons/hicolor/scalable/apps/*.svg` | иконки приложений, симлинк в `~/.local/share/icons/hicolor/scalable/apps` |
 | `.bashrc`, `.vimrc`, `.Xresources` | домашние файлы |
 | `scripts/link.sh` | линковка всего в `$HOME` |
-| `scripts/link-desktop.sh` | линковка только `.desktop`-ярлыков (пункт 6 меню) |
 | `scripts/unlink.sh` | снятие только своих симлинков |
 | `scripts/install.sh` | установка пакетов для конфигов, Neovim, шрифта, Yazi и Tide (Debian 13) |
 | `scripts/additional/install-tide.sh` | Fisher + Tide для Fish |
@@ -37,7 +34,7 @@ Swaylock, XDG-порталов и скрипты райса живут отде�
 | `dotfiles-manager.sh` | интерактивное меню всех действий |
 
 Команды в `local/bin`: `a2host`, `apt-fix`, `check-hardware`,
-`danbooru` (AI Danbooru Tagger: `danbooru` — GUI, `danbooru help` — команды),
+`danbooru` (AI Danbooru Tagger: `danbooru` — GUI, `danbooru install-desktop` — ярлык/иконка, `danbooru help` — команды),
 `gnome-settings`, `lock-image`, `mount-nas`, `openrgb-i2c-fix`,
 `sddm-avatar`, `sys-check`, `start-comfy`, `start-llm`, `wpctl-volume`,
 `zapret`.

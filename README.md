@@ -6,8 +6,11 @@
 между дистрибутивами.
 
 Конфиги BSPWM, Sway, Polybar, Rofi, Waybar, Wofi, Picom, Dunst, Mako,
-Swaylock, XDG-порталов и скрипты райса живут отдельно — в
+Swaylock, XDG-порталов и скрипты райса живут отдельно — в архивированном
 `~/BSPWM-machineslego`.
+
+`easyeffects` с пресетами (`config/easyeffects/output/`) — обязательный
+общий конфиг, он в этом репозитории.
 
 ## Что внутри
 
@@ -21,7 +24,11 @@ Swaylock, XDG-порталов и скрипты райса живут отде�
 | `.bashrc`, `.vimrc`, `.Xresources` | домашние файлы |
 | `scripts/link.sh` | линковка всего в `$HOME` |
 | `scripts/unlink.sh` | снятие только своих симлинков |
+| `scripts/install.sh` | установка пакетов для конфигов, Neovim, шрифта, Yazi и Tide (Debian 13) |
+| `scripts/additional/install-tide.sh` | Fisher + Tide для Fish |
+| `scripts/additional/install-yazi.sh` | Yazi и зависимости для его конфига |
 | `scripts/uninstall-bspwm-sway.sh` | деинсталлятор BSPWM/Sway из `~/BSPWM-machineslego` |
+| `dotfiles-manager.sh` | интерактивное меню всех действий |
 
 Состав: `bash`, `fish`, `nvim`, `vim`, `alacritty`, `kitty`, `foot`,
 `yazi`, `btop`, `cava`, `fastfetch`, `easyeffects`, `newt`, GTK 3/4
@@ -35,6 +42,26 @@ git clone <repo> ~/github/dotfiles
 ```
 
 Разлинковать: `~/github/dotfiles/scripts/unlink.sh`.
+
+Полная установка на Debian 13 (конфиги + пакеты + Neovim + шрифт + Yazi + Tide):
+
+```bash
+~/github/dotfiles/scripts/install.sh
+```
+
+Или интерактивное меню: `~/github/dotfiles/dotfiles-manager.sh` (установка,
+линковка, Tide, Yazi, деинсталлятор райса).
+
+Отдельные установщики:
+
+```bash
+./scripts/additional/install-tide.sh       # Fisher + Tide
+./scripts/additional/install-yazi.sh       # Yazi и зависимости
+```
+
+В дотфайлы не входят прикладные установщики (Laravel, LAMP, Node.js, npm,
+Wine, zram, Cockpit, принтер, `software.sh`) — это общие задачи, а не
+настройки пользователя; они остались в архиве `BSPWM-machineslego`.
 
 - Старые файлы при линковке уходят в `~/.dotfiles-backup-YYYYMMDD-HHMMSS`.
 - `GIMP` и `copyq` — локальные профили: линкуются только темы.

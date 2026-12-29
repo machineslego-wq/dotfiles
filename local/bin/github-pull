@@ -1,0 +1,147 @@
+#!/usr/bin/env bash
+# ==========================================================
+# github-pull — безопасно подтянуть изменения во всех git-репозиториях
+# ==========================================================
+# Ищет репозитории в ~/Github (или $GITHUB_DIR), делает fetch.
+# Только fast-forward pull; грязные/расходящиеся репозитории не трогает.
+# ==========================================================
+
+set -u
+
+ROOT="${GITHUB_DIR:-$HOME/Github}"
+DRY_RUN=0
+
+usage() {
+    cat <<EOF
+Использование:
+  github-pull [--dry-run|-n]
+
+Ищет git-репозитории в $ROOT (на глубине до 2) и подтягивает изменения
+только fast-forward (git pull --ff-only).
+
+Безопасность:
+  - репозитории с незакоммиченными изменениями пропускаются;
+  - расходящиеся ветки (ahead > 0 и behind > 0) пропускаются;
+  - без upstream и detached HEAD пропускаются;
+  - --dry-run только делает fetch и показывает, что можно обновить.
+EOF
+}
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        -n|--dry-run) DRY_RUN=1; shift ;;
+        -h|--help) usage; exit 0 ;;
+        *) echo "ОШИБКА: неизвестный параметр: $1" >&2; usage >&2; exit 2 ;;
+    esac
+done
+
+if [ ! -d "$ROOT" ]; then
+    echo "ОШИБКА: каталог не найден: $ROOT" >&2
+    exit 1
+fi
+
+repos=()
+while IFS= read -r -d '' gitdir; do
+    repos+=("${gitdir%/.git}")
+done < <(find "$ROOT" -maxdepth 2 -type d -name .git -print0 | sort -z)
+
+if [ "${#repos[@]}" -eq 0 ]; then
+    echo "В $ROOT не найдено git-репозиториев."
+    exit 0
+fi
+
+updated=0
+uptodate=0
+skipped=0
+failed=0
+dirty=0
+diverged=0
+pullable=0
+
+for repo in "${repos[@]}"; do
+    name="${repo#"$ROOT"/}"
+    echo
+    echo "=== $name ==="
+
+    branch="$(git -C "$repo" symbolic-ref --short -q HEAD || true)"
+    if [ -z "$branch" ]; then
+        echo "  пропуск: detached HEAD"
+        skipped=$((skipped + 1))
+        continue
+    fi
+
+    upstream="$(git -C "$repo" rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null || true)"
+    if [ -z "$upstream" ]; then
+        echo "  пропуск: у ветки $branch нет upstream"
+        skipped=$((skipped + 1))
+        continue
+    fi
+
+    local_changes="$(git -C "$repo" status --porcelain --untracked-files=no 2>&1 || true)"
+    if [ -n "$local_changes" ]; then
+        echo "  пропуск: есть локальные изменения (branch $branch -> $upstream)"
+        dirty=$((dirty + 1))
+        skipped=$((skipped + 1))
+        continue
+    fi
+
+    fetch_output=""
+    if ! fetch_output="$(git -C "$repo" fetch --prune 2>&1)"; then
+        echo "  ошибка fetch:"
+        printf '%s\n' "$fetch_output" | sed 's/^/    /'
+        failed=$((failed + 1))
+        continue
+    fi
+
+    if ! counts="$(git -C "$repo" rev-list --left-right --count "HEAD...@{u}" 2>/dev/null)"; then
+        echo "  ошибка: не удалось сравнить HEAD и $upstream"
+        failed=$((failed + 1))
+        continue
+    fi
+    read -r ahead behind <<< "$counts"
+
+    if [ "$behind" -eq 0 ]; then
+        if [ "$ahead" -gt 0 ]; then
+            echo "  ok: $branch -> $upstream (локально впереди на $ahead, обновлять нечего)"
+        else
+            echo "  ok: $branch -> $upstream (уже актуально)"
+        fi
+        uptodate=$((uptodate + 1))
+        continue
+    fi
+
+    if [ "$ahead" -gt 0 ]; then
+        echo "  пропуск: ветки разошлись (локально впереди $ahead, в $upstream новых $behind)"
+        git -C "$repo" log --oneline "HEAD..@{u}" -3 | sed 's/^/    входящий: /'
+        diverged=$((diverged + 1))
+        skipped=$((skipped + 1))
+        continue
+    fi
+
+    echo "  можно обновить: $behind новых коммитов из $upstream"
+    git -C "$repo" log --oneline "HEAD..@{u}" -3 | sed 's/^/    /'
+    pullable=$((pullable + 1))
+
+    if [ "$DRY_RUN" -eq 1 ]; then
+        continue
+    fi
+
+    pull_output=""
+    if pull_output="$(git -C "$repo" pull --ff-only 2>&1)"; then
+        echo "  обновлено: $branch"
+        updated=$((updated + 1))
+        printf '%s\n' "$pull_output" | sed 's/^/    /'
+    else
+        echo "  ошибка fast-forward pull:"
+        printf '%s\n' "$pull_output" | sed 's/^/    /'
+        failed=$((failed + 1))
+    fi
+done
+
+echo
+if [ "$DRY_RUN" -eq 1 ]; then
+    echo "Итог (dry-run): можно обновить=$pullable, актуально=$uptodate, пропущено=$skipped (грязных=$dirty, разошлись=$diverged), ошибок=$failed."
+else
+    echo "Итог: обновлено=$updated, актуально=$uptodate, пропущено=$skipped (грязных=$dirty, разошлись=$diverged), ошибок=$failed."
+fi
+[ "$failed" -eq 0 ]

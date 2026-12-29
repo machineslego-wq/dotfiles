@@ -42,13 +42,8 @@ mpv = [
 vlc = [
     { run = "vlc %s", desc = "VLC", orphan = true, for = "unix" },
 ]
-wine = [
-    { run = "wine-exe %s1", desc = "Wine", orphan = true, for = "unix" },
-]
-
 [open]
 prepend_rules = [
-    { url = "*.exe", use = "wine" },
     { mime = "video/*", use = [ "mpv", "vlc" ] },
     { mime = "image/gif", use = "gif" },
     { mime = "image/*", use = "feh" },

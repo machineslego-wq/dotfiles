@@ -25,7 +25,7 @@ Swaylock, XDG-порталов и скрипты райса живут отде�
 Команды в `local/bin`: `a2host`, `apt-fix`, `check-hardware`,
 `gnome-settings`, `lock-image`, `mount-nas`, `openrgb-i2c-fix`,
 `sddm-avatar`, `sys-check`, `start-comfy`, `start-llm`, `wpctl-volume`,
-`wine-exe`, `zapret`.
+`zapret`.
 | `.bashrc`, `.vimrc`, `.Xresources` | домашние файлы |
 | `scripts/link.sh` | линковка всего в `$HOME` |
 | `scripts/unlink.sh` | снятие только своих симлинков |
@@ -41,7 +41,7 @@ Swaylock, XDG-порталов и скрипты райса живут отде�
 
 Состав: `bash`, `fish`, `nvim`, `vim`, `alacritty`, `kitty`, `foot`,
 `yazi`, `btop`, `cava`, `fastfetch`, `easyeffects`, `newt`, GTK 3/4
-(`settings.ini`), темы GIMP/CopyQ, `wine-exe` и скин MC.
+(`settings.ini`), темы GIMP/CopyQ и скин MC.
 
 ## Установка
 

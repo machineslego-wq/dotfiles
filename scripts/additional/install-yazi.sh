@@ -8,8 +8,6 @@
 
 set -euo pipefail
 
-DOTFILES="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-
 if [ -n "${SUDO_USER:-}" ]; then
     REAL_HOME=$(getent passwd "$SUDO_USER" | cut -d: -f6)
 else
@@ -39,11 +37,6 @@ if command -v fdfind >/dev/null 2>&1 && ! command -v fd >/dev/null 2>&1; then
     ln -sf "$(command -v fdfind)" "$REAL_HOME/.local/bin/fd"
     echo "  link: $REAL_HOME/.local/bin/fd -> $(command -v fdfind)"
 fi
-
-mkdir -p "$REAL_HOME/.local/bin"
-ln -sf "$DOTFILES/local/bin/wine-exe" \
-    "$REAL_HOME/.local/bin/wine-exe"
-chmod +x "$DOTFILES/local/bin/wine-exe"
 
 if yazi --version >/dev/null 2>&1; then
     echo "Yazi installed."

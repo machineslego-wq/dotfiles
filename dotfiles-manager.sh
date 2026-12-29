@@ -19,9 +19,10 @@ if [ -t 1 ]; then
     G=$'\033[38;2;158;206;106m'   # green
     Y=$'\033[38;2;224;175;104m'   # yellow
     D=$'\033[38;2;86;95;137m'     # dim
+    F=$'\033[38;2;192;202;245m'   # foreground
     R=$'\033[0m'
 else
-    B= C= G= Y= D= R=
+    B= C= G= Y= D= F= R=
 fi
 
 banner() {

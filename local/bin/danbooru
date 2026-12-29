@@ -3,7 +3,7 @@ set -Eeuo pipefail
 
 # Обёртка для AI Danbooru Tagger.
 # Основная команда: danbooru  (запуск GUI).
-# Файл лежит в ~/github/dotfiles/local/bin и линкуется в ~/.local/bin.
+# Файл лежит в ~/Github/dotfiles/local/bin и линкуется в ~/.local/bin.
 
 PROJECT="${AI_DANBOORU_TAGGER_DIR:-$HOME/Github/ai-danbooru-tagger}"
 
@@ -39,7 +39,7 @@ EOF
 
 if [ ! -d "$PROJECT" ]; then
     echo "ОШИБКА: проект не найден: $PROJECT" >&2
-    echo "Укажи путь через AI_DANBOORU_TAGGER_DIR или проверь ~/github/ai-danbooru-tagger." >&2
+    echo "Укажи путь через AI_DANBOORU_TAGGER_DIR или проверь ~/Github/ai-danbooru-tagger." >&2
     exit 1
 fi
 

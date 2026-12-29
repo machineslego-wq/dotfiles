@@ -7,7 +7,7 @@
 
 Конфиги BSPWM, Sway, Polybar, Rofi, Waybar, Wofi, Picom, Dunst, Mako,
 Swaylock, XDG-порталов и скрипты райса живут отдельно — в архивированном
-`~/BSPWM-machineslego`.
+`~/Github/BSPWM-machineslego`.
 
 `easyeffects` с пресетами (`config/easyeffects/output/`) — обязательный
 общий конфиг, он в этом репозитории.
@@ -31,7 +31,7 @@ Swaylock, XDG-порталов и скрипты райса живут отде�
 | `scripts/additional/install-lamp.sh` | Apache + PHP + MariaDB + phpMyAdmin |
 | `scripts/additional/install-laravel.sh` | PHP + Composer + Laravel |
 | `scripts/additional/install-backports.sh` | подключение Debian backports (`trixie-backports`, deb822 `debian-backports.sources`) с пином `Pin-Priority: 50` — без автоматических обновлений оттуда |
-| `scripts/uninstall-bspwm-sway.sh` | деинсталлятор BSPWM/Sway из `~/BSPWM-machineslego` |
+| `scripts/uninstall-bspwm-sway.sh` | деинсталлятор BSPWM/Sway из `~/Github/BSPWM-machineslego` |
 | `dotfiles-manager.sh` | интерактивное меню всех действий |
 
 Команды в `local/bin`: `a2host`, `apt-fix`, `check-hardware`,
@@ -46,19 +46,19 @@ Swaylock, XDG-порталов и скрипты райса живут отде�
 ## Установка
 
 ```bash
-git clone <repo> ~/github/dotfiles
-~/github/dotfiles/scripts/link.sh
+git clone <repo> ~/Github/dotfiles
+~/Github/dotfiles/scripts/link.sh
 ```
 
-Разлинковать: `~/github/dotfiles/scripts/unlink.sh`.
+Разлинковать: `~/Github/dotfiles/scripts/unlink.sh`.
 
 Полная установка на Debian 13 (конфиги + пакеты + Neovim + шрифт + Yazi + Tide):
 
 ```bash
-~/github/dotfiles/scripts/install.sh
+~/Github/dotfiles/scripts/install.sh
 ```
 
-Или интерактивное меню: `~/github/dotfiles/dotfiles-manager.sh` (установка,
+Или интерактивное меню: `~/Github/dotfiles/dotfiles-manager.sh` (установка,
 линковка, допы: Tide, Yazi, npm, LAMP, Node.js, Laravel, бэкпорты Debian,
 деинсталлятор райса).
 
@@ -86,7 +86,7 @@ git clone <repo> ~/github/dotfiles
 
 ## Деинсталлятор райса
 
-Если установлен `~/BSPWM-machineslego` (BSPWM/Sway), снести райс и лишние
+Если установлен `~/Github/BSPWM-machineslego` (BSPWM/Sway), снести райс и лишние
 пакеты можно скриптом:
 
 ```bash

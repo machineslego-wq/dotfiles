@@ -16,7 +16,7 @@
 #     и т.п.), не удаляются: каждый кандидат проверяется симуляцией
 #     apt-get -s purge, и если он тянет чужой или защищённый пакет —
 #     кандидат пропускается.
-#   - Универсальные дотфайлы (~/github/dotfiles) и этот репозиторий
+#   - Универсальные дотфайлы (~/Github/dotfiles) и этот репозиторий
 #     не удаляются; снимаются только симлинки на BSPWM-machineslego.
 #   - gvfs/gvfs-backends/gvfs-fuse, qt6-wayland/qtwayland5, xorg/xinit,
 #     xwayland остаются; xclip/wl-clipboard остаются (нужны yazi,
@@ -31,7 +31,7 @@
 
 set -u
 
-RICE_REPO="${BSPWM_DOTFILES:-$HOME/BSPWM-machineslego}"
+RICE_REPO="${BSPWM_DOTFILES:-$HOME/Github/BSPWM-machineslego}"
 DRY=0
 YES=0
 AUTOREMOVE=0
@@ -154,7 +154,7 @@ MASK_FILES=(
 
 echo "=== Деинсталляция BSPWM/Sway ==="
 echo "Репозиторий райса: $RICE_REPO"
-echo "Универсальные дотфайлы (~/github/dotfiles) не трогаются."
+echo "Универсальные дотфайлы (~/Github/dotfiles) не трогаются."
 echo
 echo "Пакеты к удалению (${#PURGE[@]}):"
 if ((${#PURGE[@]})); then
@@ -240,7 +240,7 @@ fi
 echo
 echo "Готово."
 echo "Сессии BSPWM/Sway удалены, лишние пакеты снесены."
-echo "Универсальные дотфайлы (~/github/dotfiles) и репозиторий остались на месте."
+echo "Универсальные дотфайлы (~/Github/dotfiles) и репозиторий остались на месте."
 echo "Если был установлен пакет без --autoremove, остатки библиотек уберёт:"
 echo "  sudo apt autoremove --purge"
 echo "Перезайди в систему (или перезагрузись), чтобы всё применилось."

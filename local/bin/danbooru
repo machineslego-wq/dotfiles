@@ -20,6 +20,7 @@ usage() {
   danbooru install-desktop — установить .desktop-ярлык и иконку из репо проекта
   danbooru uninstall-desktop — снять ярлык и иконку проекта
   danbooru desktop-status  — показать состояние ярлыка/иконки
+  danbooru update-icons    — обновить ярлык/иконку и кэши (dotfiles)
   danbooru folder [args]   — tag-folder.sh (обработка папки)
   danbooru tag [args]      — tagger.py напрямую
   danbooru rename [args]   — rename-media.sh
@@ -77,6 +78,9 @@ case "$cmd" in
             exit 1
         }
         exec "$PROJECT/install-desktop.sh" status
+        ;;
+    update-icons)
+        exec "$HOME/Github/dotfiles/scripts/update-icons.sh"
         ;;
     folder)
         exec "$PROJECT/tag-folder.sh" "$@"

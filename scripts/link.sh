@@ -59,6 +59,11 @@ done
 
 chmod +x "$DOTFILES"/local/bin/* 2>/dev/null || true
 
+# Ярлык и иконка AI Danbooru Tagger + кэши (если проект есть рядом)
+if [ -x "$DOTFILES/scripts/update-icons.sh" ]; then
+    "$DOTFILES/scripts/update-icons.sh" || true
+fi
+
 # GTK: систему не навязываем — в GNOME/KDE её выбирает система;
 # курсор Bibata держим одинаковым во всех сессиях.
 if command -v gsettings >/dev/null 2>&1; then

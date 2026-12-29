@@ -15,6 +15,7 @@ usage() {
   danbooru setup           — меню установщика (setup-tagger.sh)
   danbooru check           — проверка места/установки
   danbooru models          — список моделей
+  danbooru check-updates   — проверить обновления моделей на Hugging Face
   danbooru install [args]  — установка/выбор модели
   danbooru install-docker  — установка в существующий Docker-контейнер
   danbooru install-desktop — установить .desktop-ярлык и иконку из репо проекта
@@ -55,7 +56,7 @@ case "$cmd" in
     setup)
         exec bash "$PROJECT/setup-tagger.sh" "$@"
         ;;
-    check|models|install|install-docker|docker-install)
+    check|models|install|install-docker|docker-install|check-updates|updates)
         exec bash "$PROJECT/setup-tagger.sh" "$cmd" "$@"
         ;;
     install-desktop|desktop-install)

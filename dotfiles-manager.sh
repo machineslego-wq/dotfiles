@@ -56,15 +56,45 @@ confirm() {
     esac
 }
 
+extra_menu() {
+    banner
+    printf '\n%sДопы%s\n\n' "$Y" "$R"
+    printf '  %s1%s) Tide           %s— Fisher и промпт Tide для Fish%s\n' "$G" "$R" "$D" "$R"
+    printf '  %s2%s) Yazi           %s— файловый менеджер, превью, поиск%s\n' "$G" "$R" "$D" "$R"
+    printf '  %s3%s) npm            %s— Prettier и OpenCode%s\n' "$G" "$R" "$D" "$R"
+    printf '  %s4%s) LAMP           %s— Apache, MariaDB, PHP, phpMyAdmin%s\n' "$G" "$R" "$D" "$R"
+    printf '  %s5%s) Node.js       %s— NodeSource и npm в ~/.npm-global%s\n' "$G" "$R" "$D" "$R"
+    printf '  %s6%s) Laravel       %s— PHP, Composer и Laravel%s\n' "$G" "$R" "$D" "$R"
+    printf '  %s0%s) Назад\n' "$G" "$R"
+}
+
+extra_loop() {
+    while :; do
+        extra_menu
+        printf '\n%sВыбор:%s ' "$C" "$R"
+        read -r extra || return 0
+        case "$extra" in
+            1) run ./scripts/additional/install-tide.sh ;;
+            2) run ./scripts/additional/install-yazi.sh ;;
+            3) run ./scripts/additional/install-npm.sh ;;
+            4) run ./scripts/additional/install-lamp.sh ;;
+            5) run ./scripts/additional/install-node.sh ;;
+            6) run ./scripts/additional/install-laravel.sh ;;
+            0|q|Q) return 0 ;;
+            *) printf '%sНет такого пункта%s\n' "$Y" "$R"; sleep 1 ;;
+        esac
+        pause
+    done
+}
+
 main_menu() {
     banner
     printf '\n%sЧто сделать?%s\n\n' "$Y" "$R"
     printf '  %s1%s) Установить всё  %s— конфиги, пакеты, Neovim, шрифт, Yazi, Tide%s\n' "$G" "$R" "$D" "$R"
     printf '  %s2%s) Линковать      %s— только конфиги в $HOME%s\n' "$G" "$R" "$D" "$R"
     printf '  %s3%s) Разлинковать   %s— убрать симлинки из $HOME%s\n' "$G" "$R" "$D" "$R"
-    printf '  %s4%s) Tide           %s— Fisher и промпт Tide для Fish%s\n' "$G" "$R" "$D" "$R"
-    printf '  %s5%s) Yazi           %s— файловый менеджер, превью, поиск%s\n' "$G" "$R" "$D" "$R"
-    printf '  %s6%s) Деинсталлятор  %s— снести BSPWM/Sway и лишние пакеты%s\n' "$G" "$R" "$D" "$R"
+    printf '  %s4%s) Допы           %s— Tide, Yazi, npm, LAMP, Node.js, Laravel%s\n' "$G" "$R" "$D" "$R"
+    printf '  %s5%s) Деинсталлятор  %s— снести BSPWM/Sway и лишние пакеты%s\n' "$G" "$R" "$D" "$R"
     printf '  %s0%s) Выход\n' "$G" "$R"
 }
 
@@ -81,9 +111,8 @@ while :; do
                 run ./scripts/unlink.sh
             fi
             ;;
-        4) run ./scripts/additional/install-tide.sh ;;
-        5) run ./scripts/additional/install-yazi.sh ;;
-        6)
+        4) extra_loop ;;
+        5)
             if confirm "Снести BSPWM/Sway: сессии, симлинки и лишние пакеты?"; then
                 run ./scripts/uninstall-bspwm-sway.sh
             fi

@@ -27,6 +27,10 @@ Swaylock, XDG-порталов и скрипты райса живут отде�
 | `scripts/install.sh` | установка пакетов для конфигов, Neovim, шрифта, Yazi и Tide (Debian 13) |
 | `scripts/additional/install-tide.sh` | Fisher + Tide для Fish |
 | `scripts/additional/install-yazi.sh` | Yazi и зависимости для его конфига |
+| `scripts/additional/install-node.sh` | Node.js LTS + npm в `~/.npm-global` |
+| `scripts/additional/install-npm.sh` | глобальные npm-пакеты (Prettier, OpenCode) |
+| `scripts/additional/install-lamp.sh` | Apache + PHP + MariaDB + phpMyAdmin |
+| `scripts/additional/install-laravel.sh` | PHP + Composer + Laravel |
 | `scripts/uninstall-bspwm-sway.sh` | деинсталлятор BSPWM/Sway из `~/BSPWM-machineslego` |
 | `dotfiles-manager.sh` | интерактивное меню всех действий |
 
@@ -50,18 +54,21 @@ git clone <repo> ~/github/dotfiles
 ```
 
 Или интерактивное меню: `~/github/dotfiles/dotfiles-manager.sh` (установка,
-линковка, Tide, Yazi, деинсталлятор райса).
+линковка, допы: Tide, Yazi, npm, LAMP, Node.js, Laravel, деинсталлятор райса).
 
 Отдельные установщики:
 
 ```bash
 ./scripts/additional/install-tide.sh       # Fisher + Tide
 ./scripts/additional/install-yazi.sh       # Yazi и зависимости
+./scripts/additional/install-node.sh       # Node.js LTS + ~/.npm-global
+./scripts/additional/install-npm.sh        # Prettier и OpenCode
+./scripts/additional/install-lamp.sh       # Apache + PHP + MariaDB + phpMyAdmin
+./scripts/additional/install-laravel.sh    # PHP + Composer + Laravel
 ```
 
-В дотфайлы не входят прикладные установщики (Laravel, LAMP, Node.js, npm,
-Wine, zram, Cockpit, принтер, `software.sh`) — это общие задачи, а не
-настройки пользователя; они остались в архиве `BSPWM-machineslego`.
+Остальные прикладные установщики (Wine, zram, Cockpit, принтер,
+`software.sh`) остались в архиве `BSPWM-machineslego`.
 
 - Старые файлы при линковке уходят в `~/.dotfiles-backup-YYYYMMDD-HHMMSS`.
 - `GIMP` и `copyq` — локальные профили: линкуются только темы.

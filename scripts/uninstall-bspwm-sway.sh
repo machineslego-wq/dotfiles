@@ -8,7 +8,7 @@
 #   3. снимает user-маски systemd от sway-session
 #   4. удаляет кэш/маркеры райса (~/.cache/sway и т.п.)
 #   5. apt purge лишних пакетов BSPWM/Sway, терминалов (alacritty,
-#      kitty, foot) и Thunar
+#      kitty, foot), Thunar, nsxiv, CopyQ и pavucontrol (Громкость)
 #
 # Безопасность:
 #   - Пакеты, от которых зависят GNOME/XFCE (gnome*, xfce4*, gdm3,
@@ -72,6 +72,8 @@ CANDIDATES=(
     alacritty kitty kitty-doc kitty-shell-integration kitty-terminfo foot
     # Thunar и его части (gvfs* остаются: от них зависит GNOME)
     thunar thunar-volman thunar-data libthunarx-3-0
+    # Лишние приложения из меню: nsxiv (animated), Громкость (pavucontrol), CopyQ
+    nsxiv copyq copyq-plugins pavucontrol
 )
 CAND_STR=" ${CANDIDATES[*]} "
 

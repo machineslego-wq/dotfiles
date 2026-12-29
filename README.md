@@ -20,7 +20,7 @@ Swaylock, XDG-порталов и скрипты райса живут отде�
 | `config/GIMP/3.0/themes/TokyoNight/` | тема GIMP (симлинк только темы) |
 | `config/copyq/themes/tokyo-night.ini` | тема CopyQ (симлинк только темы) |
 | `local/bin/<cmd>` | пользовательские команды, симлинк `~/.local/bin/<cmd>` |
-| `local/share/` | `.desktop`-файлы и скин Midnight Commander |
+| `local/share/` | скин Midnight Commander (`mc/skins/tokyo-night.ini`) |
 
 Команды в `local/bin`: `a2host`, `apt-fix`, `check-hardware`,
 `gnome-settings`, `lock-image`, `mount-nas`, `openrgb-i2c-fix`,
@@ -94,6 +94,7 @@ git clone <repo> ~/github/dotfiles
 
 Он убирает сессии, симлинки райса, user-маски, кэш и `apt purge` лишних
 пакетов (оконные менеджеры, панели, лаунчеры, композиторы, уведомления,
-терминалы `alacritty`/`kitty`/`foot`, `Thunar`). Зависимости GNOME/XFCE
+терминалы `alacritty`/`kitty`/`foot`, `Thunar`, `nsxiv`, `CopyQ`,
+`pavucontrol`/«Громкость»). Зависимости GNOME/XFCE
 защищены проверкой `apt-get -s purge`; сами эти дотфайлы и репозиторий
 райса не удаляются.

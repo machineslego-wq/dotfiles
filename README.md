@@ -34,6 +34,7 @@ Swaylock, XDG-порталов и скрипты райса живут отде�
 | `dotfiles-manager.sh` | интерактивное меню всех действий |
 
 Команды в `local/bin`: `a2host`, `apt-fix`, `check-hardware`,
+`danbooru` (AI Danbooru Tagger: `danbooru` — GUI, `danbooru help` — команды),
 `gnome-settings`, `lock-image`, `mount-nas`, `openrgb-i2c-fix`,
 `sddm-avatar`, `sys-check`, `start-comfy`, `start-llm`, `wpctl-volume`,
 `zapret`.

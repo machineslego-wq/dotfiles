@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+# Обёртка для AI Danbooru Tagger.
+# Основная команда: danbooru  (запуск GUI).
+# Файл лежит в ~/github/dotfiles/local/bin и линкуется в ~/.local/bin.
+
+PROJECT="${AI_DANBOORU_TAGGER_DIR:-/home/nikita/github/ai-danbooru-tagger}"
+
+usage() {
+    cat <<'EOF'
+Использование:
+  danbooru                 — запустить GUI
+  danbooru gui             — запустить GUI
+  danbooru setup           — меню установщика (setup-tagger.sh)
+  danbooru check           — проверка места/установки
+  danbooru models          — список моделей
+  danbooru install [args]  — установка/выбор модели
+  danbooru install-docker  — установка в существующий Docker-контейнер
+  danbooru folder [args]   — tag-folder.sh (обработка папки)
+  danbooru tag [args]      — tagger.py напрямую
+  danbooru rename [args]   — rename-media.sh
+  danbooru path            — показать путь к проекту
+  danbooru help            — эта справка
+
+Примеры:
+  danbooru
+  danbooru setup
+  danbooru folder "/path/to/media" --resume
+  danbooru tag "/path/to/image.jpg"
+  danbooru rename many "/path/to/folder" --template "{seq}_{name_tags_block}{base}" --order mtime --start-index 0
+EOF
+}
+
+if [ ! -d "$PROJECT" ]; then
+    echo "ОШИБКА: проект не найден: $PROJECT" >&2
+    echo "Укажи путь через AI_DANBOORU_TAGGER_DIR или проверь ~/github/ai-danbooru-tagger." >&2
+    exit 1
+fi
+
+cmd="${1:-gui}"
+if [ "$#" -gt 0 ]; then
+    shift
+fi
+
+case "$cmd" in
+    gui|"")
+        exec "$PROJECT/ai-danbooru-tagger-gui.sh" "$@"
+        ;;
+    setup)
+        exec bash "$PROJECT/setup-tagger.sh" "$@"
+        ;;
+    check|models|install|install-docker|docker-install)
+        exec bash "$PROJECT/setup-tagger.sh" "$cmd" "$@"
+        ;;
+    folder)
+        exec "$PROJECT/tag-folder.sh" "$@"
+        ;;
+    tag)
+        exec "$PROJECT/.venv/bin/python" "$PROJECT/tagger.py" "$@"
+        ;;
+    rename)
+        exec "$PROJECT/rename-media.sh" "$@"
+        ;;
+    path)
+        printf '%s\n' "$PROJECT"
+        ;;
+    help|-h|--help)
+        usage
+        ;;
+    *)
+        echo "ОШИБКА: неизвестная команда: $cmd" >&2
+        echo >&2
+        usage >&2
+        exit 2
+        ;;
+esac

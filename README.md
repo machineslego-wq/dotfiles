@@ -20,6 +20,7 @@ Swaylock, XDG-порталов и скрипты райса живут отде�
 | `config/GIMP/3.0/themes/TokyoNight/` | тема GIMP (симлинк только темы) |
 | `local/bin/<cmd>` | пользовательские команды, симлинк `~/.local/bin/<cmd>` |
 | `local/share/applications/*.desktop` | ярлыки приложений, симлинк в `~/.local/share/applications` |
+| `local/share/icons/hicolor/scalable/apps/*.svg` | иконки приложений, симлинк в `~/.local/share/icons/hicolor/scalable/apps` |
 | `.bashrc`, `.vimrc`, `.Xresources` | домашние файлы |
 | `scripts/link.sh` | линковка всего в `$HOME` |
 | `scripts/link-desktop.sh` | линковка только `.desktop`-ярлыков (пункт 6 меню) |

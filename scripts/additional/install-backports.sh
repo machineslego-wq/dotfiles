@@ -7,6 +7,13 @@
 # /etc/apt/sources.list.d/<codename>-backports.list и обновляет
 # индексы apt. Повторный запуск безопасен.
 #
+# Репозиторий подключается БЕЗ автоматических обновлений из него:
+# в /etc/apt/preferences.d/<codename>-backports.pref стоит
+# Pin-Priority: 50. Поэтому apt upgrade/dist-upgrade не тянет пакеты
+# и обновления из backports; поставить что-то оттуда можно только
+# явно:
+#   sudo apt install -t trixie-backports <пакет>
+#
 # Использование:
 #   ./scripts/additional/install-backports.sh
 #   ./scripts/additional/install-backports.sh --dry-run
@@ -43,7 +50,13 @@ CODENAME="${VERSION_CODENAME:-}"
 [ -n "$CODENAME" ] || die "не удалось определить кодовое имя Debian"
 SUITE="${CODENAME}-backports"
 FILE="/etc/apt/sources.list.d/${SUITE}.list"
+PREF="/etc/apt/preferences.d/${SUITE}.pref"
 LINE="deb http://deb.debian.org/debian ${SUITE} main contrib non-free-firmware"
+PREF_CONTENT="# Backports только для явной установки через apt install -t ${SUITE}
+# Без этого apt upgrade подтягивает из backports более новые версии.
+Package: *
+Pin: release n=${SUITE}
+Pin-Priority: 50"
 
 SUDO=()
 if [ "$EUID" -ne 0 ]; then
@@ -59,27 +72,48 @@ run() {
     "$@"
 }
 
+write_file() {
+    local path="$1" content="$2"
+    if [ "$DRY" = 1 ]; then
+        echo "DRY-RUN: был бы создан $path:"
+        printf '%s\n' "$content" | sed 's/^/  /'
+        return 0
+    fi
+    printf '%s\n' "$content" | "${SUDO[@]}" tee "$path" >/dev/null
+    echo "  создан: $path"
+}
+
 if [ "$REMOVE" = 1 ]; then
-    if [ ! -e "$FILE" ]; then
-        echo "Файл $FILE не найден — backports уже не подключены этим скриптом."
+    if [ ! -e "$FILE" ] && [ ! -e "$PREF" ]; then
+        echo "Файлы ${SUITE} не найдены — backports уже не подключены этим скриптом."
         exit 0
     fi
     echo "Отключаю ${SUITE}..."
-    run "${SUDO[@]}" rm -f "$FILE"
+    run "${SUDO[@]}" rm -f "$FILE" "$PREF"
     run "${SUDO[@]}" apt-get update
     echo "Готово: ${SUITE} отключены."
     exit 0
 fi
 
+suite_configured=0
 if grep -rqsE "^(deb(-src)?[[:space:]].*[[:space:]]${SUITE}([[:space:]]|$)|Suites:.*${SUITE}([[:space:]]|$))" \
     /etc/apt/sources.list /etc/apt/sources.list.d/ 2>/dev/null; then
-    echo "${SUITE} уже подключены."
+    suite_configured=1
+fi
+need_list=0
+[ "$suite_configured" = 0 ] && need_list=1
+need_pref=0
+[ -f "$PREF" ] || need_pref=1
+
+if [ "$need_list" = 0 ] && [ "$need_pref" = 0 ]; then
+    echo "${SUITE} уже подключены (с пиннингом ${PREF})."
     exit 0
 fi
 
 if [ "$DRY" = 1 ]; then
-    echo "DRY-RUN: будет создан $FILE:"
-    echo "  $LINE"
+    echo "DRY-RUN: подключение ${SUITE}"
+    [ "$need_list" = 1 ] && write_file "$FILE" "$LINE"
+    [ "$need_pref" = 1 ] && write_file "$PREF" "$PREF_CONTENT"
     echo "+ apt-get update"
     echo "DRY-RUN: ничего не изменено."
     exit 0
@@ -90,9 +124,16 @@ if [ "$EUID" -ne 0 ]; then
 fi
 
 echo "${SUITE}: подключение..."
-printf '%s\n' "$LINE" | "${SUDO[@]}" tee "$FILE" >/dev/null
-echo "  создан: $FILE"
+if [ "$need_list" = 1 ]; then
+    write_file "$FILE" "$LINE"
+else
+    echo "  репозиторий уже настроен другим файлом — оставляю как есть"
+fi
+if [ "$need_pref" = 1 ]; then
+    write_file "$PREF" "$PREF_CONTENT"
+fi
 "${SUDO[@]}" apt-get update
 
-echo "Готово: ${SUITE} подключены."
-echo "Установка пакета из backports: sudo apt install -t ${SUITE} <пакет>"
+echo "Готово: ${SUITE} подключены с Pin-Priority: 50."
+echo "Автоматических обновлений из backports не будет."
+echo "Установка пакета явно: sudo apt install -t ${SUITE} <пакет>"

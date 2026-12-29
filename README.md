@@ -29,7 +29,7 @@ Swaylock, XDG-порталов и скрипты райса живут отде�
 | `scripts/additional/install-npm.sh` | глобальные npm-пакеты (Prettier, OpenCode) |
 | `scripts/additional/install-lamp.sh` | Apache + PHP + MariaDB + phpMyAdmin |
 | `scripts/additional/install-laravel.sh` | PHP + Composer + Laravel |
-| `scripts/additional/install-backports.sh` | подключение Debian backports (`trixie-backports`) |
+| `scripts/additional/install-backports.sh` | подключение Debian backports (`trixie-backports`) с пином `Pin-Priority: 50` — без автоматических обновлений оттуда |
 | `scripts/uninstall-bspwm-sway.sh` | деинсталлятор BSPWM/Sway из `~/BSPWM-machineslego` |
 | `dotfiles-manager.sh` | интерактивное меню всех действий |
 

@@ -5,7 +5,7 @@ set -Eeuo pipefail
 # Основная команда: danbooru  (запуск GUI).
 # Файл лежит в ~/github/dotfiles/local/bin и линкуется в ~/.local/bin.
 
-PROJECT="${AI_DANBOORU_TAGGER_DIR:-/home/nikita/github/ai-danbooru-tagger}"
+PROJECT="${AI_DANBOORU_TAGGER_DIR:-/home/nikita/Github/ai-danbooru-tagger}"
 
 usage() {
     cat <<'EOF'

@@ -19,8 +19,10 @@ Swaylock, XDG-порталов и скрипты райса живут отде�
 | `config/<pkg>/` | конфиг приложения, симлинк `~/.config/<pkg>` |
 | `config/GIMP/3.0/themes/TokyoNight/` | тема GIMP (симлинк только темы) |
 | `local/bin/<cmd>` | пользовательские команды, симлинк `~/.local/bin/<cmd>` |
+| `local/share/applications/*.desktop` | ярлыки приложений, симлинк в `~/.local/share/applications` |
 | `.bashrc`, `.vimrc`, `.Xresources` | домашние файлы |
 | `scripts/link.sh` | линковка всего в `$HOME` |
+| `scripts/link-desktop.sh` | линковка только `.desktop`-ярлыков (пункт 6 меню) |
 | `scripts/unlink.sh` | снятие только своих симлинков |
 | `scripts/install.sh` | установка пакетов для конфигов, Neovim, шрифта, Yazi и Tide (Debian 13) |
 | `scripts/additional/install-tide.sh` | Fisher + Tide для Fish |

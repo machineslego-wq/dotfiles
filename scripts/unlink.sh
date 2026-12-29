@@ -11,7 +11,8 @@ removed=0
 
 for dst in "$HOME"/.[!.]* "$HOME"/.config/* \
            "$HOME"/.config/GIMP/3.0/themes/* \
-           "$HOME"/.local/bin/*; do
+           "$HOME"/.local/bin/* \
+           "$HOME"/.local/share/applications/*.desktop; do
     [ -L "$dst" ] || continue
     case "$(readlink -m "$dst")" in
         "$DOTFILES"|"$DOTFILES"/*)

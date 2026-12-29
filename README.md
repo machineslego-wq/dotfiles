@@ -21,6 +21,7 @@ Swaylock, XDG-порталов и скрипты райса живут отде�
 | `.bashrc`, `.vimrc`, `.Xresources` | домашние файлы |
 | `scripts/link.sh` | линковка всего в `$HOME` |
 | `scripts/unlink.sh` | снятие только своих симлинков |
+| `scripts/uninstall-bspwm-sway.sh` | деинсталлятор BSPWM/Sway из `~/BSPWM-machineslego` |
 
 Состав: `bash`, `fish`, `nvim`, `vim`, `alacritty`, `kitty`, `foot`,
 `yazi`, `btop`, `cava`, `fastfetch`, `easyeffects`, `newt`, GTK 3/4
@@ -41,3 +42,19 @@ git clone <repo> ~/github/dotfiles
   и `gtk-3.0/bookmarks` в git не попадают.
 - Стабильный путь `~/.local/share/dotfiles` оставлен за
   `BSPWM-machineslego` (обои), этот репозиторий на него не претендует.
+
+## Деинсталлятор райса
+
+Если установлен `~/BSPWM-machineslego` (BSPWM/Sway), снести райс и лишние
+пакеты можно скриптом:
+
+```bash
+./scripts/uninstall-bspwm-sway.sh --dry-run   # показать план
+./scripts/uninstall-bspwm-sway.sh             # с подтверждением
+```
+
+Он убирает сессии, симлинки райса, user-маски, кэш и `apt purge` лишних
+пакетов (оконные менеджеры, панели, лаунчеры, композиторы, уведомления,
+терминалы `alacritty`/`kitty`/`foot`, `Thunar`). Зависимости GNOME/XFCE
+защищены проверкой `apt-get -s purge`; сами эти дотфайлы и репозиторий
+райса не удаляются.

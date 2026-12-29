@@ -20,7 +20,6 @@ Swaylock, XDG-порталов и скрипты райса живут отде�
 | `config/GIMP/3.0/themes/TokyoNight/` | тема GIMP (симлинк только темы) |
 | `config/copyq/themes/tokyo-night.ini` | тема CopyQ (симлинк только темы) |
 | `local/bin/<cmd>` | пользовательские команды, симлинк `~/.local/bin/<cmd>` |
-| `local/share/` | скин Midnight Commander (`mc/skins/tokyo-night.ini`) |
 
 Команды в `local/bin`: `a2host`, `apt-fix`, `check-hardware`,
 `gnome-settings`, `lock-image`, `mount-nas`, `openrgb-i2c-fix`,
@@ -41,7 +40,7 @@ Swaylock, XDG-порталов и скрипты райса живут отде�
 
 Состав: `bash`, `fish`, `nvim`, `vim`, `alacritty`, `kitty`, `foot`,
 `yazi`, `btop`, `cava`, `fastfetch`, `easyeffects`, `newt`, GTK 3/4
-(`settings.ini`), темы GIMP/CopyQ и скин MC.
+(`settings.ini`) и темы GIMP/CopyQ.
 
 ## Установка
 

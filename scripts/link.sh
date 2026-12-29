@@ -2,7 +2,7 @@
 # ==========================================================
 # link.sh — линковка универсальных дотфайлов в $HOME
 # ==========================================================
-# Линкует config/*, local/bin/*, local/share/* и домашние файлы
+# Линкует config/*, local/bin/* и домашние файлы
 # (.bashrc, .vimrc, .Xresources). Не трогает WM/райс-конфиги —
 # они живут в BSPWM-machineslego.
 # Старые файлы уходят в ~/.dotfiles-backup-YYYYMMDD-HHMMSS.
@@ -27,8 +27,7 @@ link() {
 }
 
 # Битые ссылки на удалённые файлы этого репозитория.
-for dst in "$HOME"/.config/* "$HOME"/.local/bin/* "$HOME"/.local/share/applications/* \
-           "$HOME"/.local/share/mc/skins/*; do
+for dst in "$HOME"/.config/* "$HOME"/.local/bin/*; do
     [ -L "$dst" ] && [ ! -e "$dst" ] || continue
     case "$(readlink -m "$dst")" in
         "$DOTFILES"/*) rm -f "$dst"; echo "  prune:  $dst" ;;
@@ -58,22 +57,6 @@ for cmd in "$DOTFILES"/local/bin/*; do
     [ -f "$cmd" ] || continue
     link "$cmd" "$HOME/.local/bin/$(basename "$cmd")"
 done
-
-# ~/.local/share — все файлы с сохранением структуры
-if [ -d "$DOTFILES/local/share" ]; then
-    while IFS= read -r -d '' src; do
-        rel=${src#"$DOTFILES/local/share/"}
-        link "$src" "$HOME/.local/share/$rel"
-    done < <(find "$DOTFILES/local/share" -type f -print0)
-fi
-
-# Обновить кэш .desktop и иконок, иначе меню могут не увидеть приложения.
-if command -v update-desktop-database >/dev/null 2>&1; then
-    update-desktop-database "$HOME/.local/share/applications" >/dev/null 2>&1 || true
-fi
-if command -v gtk-update-icon-cache >/dev/null 2>&1; then
-    gtk-update-icon-cache -f -t "$HOME/.local/share/icons/hicolor" >/dev/null 2>&1 || true
-fi
 
 chmod +x "$DOTFILES"/local/bin/* 2>/dev/null || true
 

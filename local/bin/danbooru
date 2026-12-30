@@ -26,7 +26,7 @@ usage() {
   danbooru doujinshi [args] — doujinshi.py (сканер/метаданные/превью додзинси)
   danbooru tag [args]      — tagger.py напрямую
   danbooru rename [args]   — rename-media.sh
-  danbooru sort-media <папка> [--apply] — разложить файлы в images/videos/gifs (dry-run по умолчанию)
+  danbooru sort-media <папка> [--apply] — разложить файлы в images/videos/gifs/packs (dry-run по умолчанию)
   danbooru path            — показать путь к проекту
   danbooru help            — эта справка
 

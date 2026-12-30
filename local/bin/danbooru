@@ -2,45 +2,95 @@
 set -Eeuo pipefail
 
 # Обёртка для AI Danbooru Tagger.
-# Основная команда: danbooru  (запуск GUI).
+# Без аргументов открывает главное меню (ai-tagger-menu.sh).
+# `danbooru gui` запускает GUI напрямую.
 # Файл лежит в ~/Github/dotfiles/local/bin и линкуется в ~/.local/bin.
 
 PROJECT="${AI_DANBOORU_TAGGER_DIR:-$HOME/Github/ai-danbooru-tagger}"
 
 usage() {
     cat <<'EOF'
-Использование:
-  danbooru                 — запустить GUI
-  danbooru gui             — запустить GUI
-  danbooru setup           — меню установщика (setup-tagger.sh)
-  danbooru check           — проверка места/установки
-  danbooru models          — список моделей
-  danbooru check-updates   — проверить обновления моделей на Hugging Face
-  danbooru install [args]  — установка/выбор модели
-  danbooru install-docker  — установка в существующий Docker-контейнер
-  danbooru install-desktop — установить .desktop-ярлык и иконку из репо проекта
-  danbooru uninstall-desktop — снять ярлык и иконку проекта
-  danbooru desktop-status  — показать состояние ярлыка/иконки
-  danbooru update-icons    — обновить ярлык/иконку и кэши (dotfiles)
-  danbooru folder [args]   — tag-folder.sh (обработка папки)
-  danbooru doujinshi [args] — doujinshi.py (сканер/метаданные/превью додзинси)
-  danbooru tag [args]      — tagger.py напрямую
-  danbooru rename [args]   — rename-media.sh
-  danbooru sort-media <папка> [--apply] — разложить файлы в images/videos/gifs/packs (dry-run по умолчанию)
-  danbooru tag-sort <папка> --tags FILE [--apply] — сортировка по тегам из JSON/JSONL
-  danbooru duplicates scan <папка> [--crops] [--json FILE] — поиск дубликатов изображений
-  danbooru path            — показать путь к проекту
-  danbooru help            — эта справка
+AI Danbooru Tagger — обёртка команд.
 
-Примеры:
+ЗАПУСК
+  danbooru                     — главное меню (ASCII-баннер, установка, докачка, GUI, справка)
+  danbooru menu                — то же главное меню
+  danbooru gui                 — сразу запустить GUI (GTK4/libadwaita)
+  danbooru path                — показать путь к проекту
+  danbooru help                — эта справка
+
+УСТАНОВКА И ОБСЛУЖИВАНИЕ
+  danbooru setup               — интерактивное меню установщика (модели, место, обновления)
+  danbooru check               — проверить свободное место, venv и модели
+  danbooru models              — показать известные/установленные модели и текущий выбор
+  danbooru install [--model KEY] [--device cpu|auto] [--yes]
+                               — установить/выбрать модель и устройство (moat_v2, vit_v3,
+                                 swinv2_v3, eva02_v3); повторный запуск докачивает недостающее
+  danbooru check-updates       — проверить на Hugging Face обновления моделей и новые версии
+  danbooru duplicates-deps     — доустановить OpenCV в .venv (поиск кропов-дубликатов)
+  danbooru install-docker      — установить изолированную копию в существующий Docker-контейнер
+  danbooru install-desktop     — установить .desktop-ярлык и иконку из репо проекта
+  danbooru uninstall-desktop   — снять ярлык и иконку проекта
+  danbooru desktop-status      — состояние ярлыка/иконки
+  danbooru update-icons        — обновить ярлык/иконку и кэши (dotfiles)
+
+ТЕГГИРОВАНИЕ
+  danbooru tag <файл…> [опции] — tagger.py напрямую (изображение/видео → JSONL)
+      опции: --threshold 0.50, --interval 10, --max-frames 300, --max-tags 80,
+             --model-dir PATH, --device auto|cpu|rocm, --output FILE
+  danbooru folder <папка> [опции]
+                               — tag-folder.sh: рекурсивно тегирует папку, по умолчанию пишет
+                                 теги в <папка>/tags-<дата>.jsonl (при --resume — tags.jsonl);
+                                 опции: --threshold, --interval, --max-frames, --max-tags,
+                                 --images-only, --videos-only, --limit N, --resume, --output FILE
+
+ДОДЗИНСИ
+  danbooru doujinshi scan <папка> [--dry-run]
+                               — сканировать библиотеку: UID, doujinshi.json, превью, tags.txt
+  danbooru doujinshi gallery <папка>
+                               — пересобрать статическую HTML-галерею index.html
+  danbooru doujinshi rename <папка> [--apply]
+                               — переименовать папки работ (по умолчанию {uid}, dry-run)
+  danbooru doujinshi undo <манифест> [--apply]
+                               — откатить переименование папок
+
+ПЕРЕИМЕНОВАНИЕ И СОРТИРОВКА
+  danbooru rename one <файл> "<новое имя>" [--apply]
+                               — переименовать один файл
+  danbooru rename many <папка> --template TEMPLATE [опции] [--apply]
+                               — массовое переименование; опции: --tags JSONL, --order
+                                 path|mtime|name, --start-index N, --seq-width N (по умолч. 6),
+                                 --continuous, --images-only, --videos-only, --manifest FILE
+  danbooru rename undo <манифест> [--apply]
+                               — откатить переименование
+  danbooru sort-media <папка> [--apply] [--images-dir …] [--videos-dir …]
+                                     [--gifs-dir …] [--packs-dir …]
+                               — разложить файлы в images/videos/gifs/packs по расширению
+  danbooru tag-sort <папка> --tags FILE [--apply]
+                               — разложить по категориям на основе тегов JSON/JSONL
+  danbooru tag-sort --undo <манифест> [--apply]
+                               — откатить сортировку по тегам
+  danbooru duplicates scan <папка> [--threshold 6] [--no-similar]
+                                     [--variations] [--crops] [--json FILE]
+                               — найти дубликаты изображений рекурсивно (OpenCV нужен для --crops)
+  danbooru duplicates move <папка> --plan FILE [--apply]
+                               — перенести отмеченные дубликаты в _duplicates
+  danbooru duplicates undo <манифест> [--apply]
+                               — вернуть файлы из _duplicates
+
+ПРИМЕРЫ
   danbooru
-  danbooru setup
-  danbooru install-desktop
+  danbooru gui
   danbooru folder "/path/to/media" --resume
-  danbooru tag "/path/to/image.jpg"
+  danbooru tag "/path/to/image.jpg" --threshold 0.45
   danbooru rename many "/path/to/folder" --template "{seq}_{name_tags_block}{base}" --order mtime --start-index 0
-  danbooru sort-media "/path/to/folder"
   danbooru sort-media "/path/to/folder" --apply
+  danbooru duplicates scan "/path/to/folder" --crops
+  danbooru doujinshi gallery "/path/to/Doujinshi"
+
+ПУТИ
+  Проект по умолчанию: ~/Github/ai-danbooru-tagger
+  Переопределить: AI_DANBOORU_TAGGER_DIR=/путь/к/проекту danbooru ...
 EOF
 }
 
@@ -50,13 +100,20 @@ if [ ! -d "$PROJECT" ]; then
     exit 1
 fi
 
-cmd="${1:-gui}"
+cmd="${1:-menu}"
 if [ "$#" -gt 0 ]; then
     shift
 fi
 
 case "$cmd" in
-    gui|"")
+    menu|m|"")
+        [ -f "$PROJECT/ai-tagger-menu.sh" ] || {
+            echo "ОШИБКА: нет $PROJECT/ai-tagger-menu.sh" >&2
+            exit 1
+        }
+        exec bash "$PROJECT/ai-tagger-menu.sh" "$@"
+        ;;
+    gui)
         exec "$PROJECT/scripts/ai-danbooru-tagger-gui.sh" "$@"
         ;;
     setup)

@@ -56,67 +56,67 @@ fi
 
 case "$cmd" in
     gui|"")
-        exec "$PROJECT/ai-danbooru-tagger-gui.sh" "$@"
+        exec "$PROJECT/scripts/ai-danbooru-tagger-gui.sh" "$@"
         ;;
     setup)
-        exec bash "$PROJECT/setup-tagger.sh" "$@"
+        exec bash "$PROJECT/scripts/setup-tagger.sh" "$@"
         ;;
     check|models|install|install-docker|docker-install|check-updates|updates)
-        exec bash "$PROJECT/setup-tagger.sh" "$cmd" "$@"
+        exec bash "$PROJECT/scripts/setup-tagger.sh" "$cmd" "$@"
         ;;
     install-desktop|desktop-install)
-        [ -x "$PROJECT/install-desktop.sh" ] || {
-            echo "ОШИБКА: нет $PROJECT/install-desktop.sh" >&2
+        [ -x "$PROJECT/scripts/install-desktop.sh" ] || {
+            echo "ОШИБКА: нет $PROJECT/scripts/install-desktop.sh" >&2
             exit 1
         }
-        exec "$PROJECT/install-desktop.sh" install
+        exec "$PROJECT/scripts/install-desktop.sh" install
         ;;
     uninstall-desktop|desktop-uninstall)
-        [ -x "$PROJECT/install-desktop.sh" ] || {
-            echo "ОШИБКА: нет $PROJECT/install-desktop.sh" >&2
+        [ -x "$PROJECT/scripts/install-desktop.sh" ] || {
+            echo "ОШИБКА: нет $PROJECT/scripts/install-desktop.sh" >&2
             exit 1
         }
-        exec "$PROJECT/install-desktop.sh" uninstall
+        exec "$PROJECT/scripts/install-desktop.sh" uninstall
         ;;
     desktop-status)
-        [ -x "$PROJECT/install-desktop.sh" ] || {
-            echo "ОШИБКА: нет $PROJECT/install-desktop.sh" >&2
+        [ -x "$PROJECT/scripts/install-desktop.sh" ] || {
+            echo "ОШИБКА: нет $PROJECT/scripts/install-desktop.sh" >&2
             exit 1
         }
-        exec "$PROJECT/install-desktop.sh" status
+        exec "$PROJECT/scripts/install-desktop.sh" status
         ;;
     update-icons)
         exec "$HOME/Github/dotfiles/scripts/update-icons.sh"
         ;;
     folder)
-        exec "$PROJECT/tag-folder.sh" "$@"
+        exec "$PROJECT/scripts/tag-folder.sh" "$@"
         ;;
     doujinshi)
-        [ -f "$PROJECT/doujinshi.py" ] || {
-            echo "ОШИБКА: нет $PROJECT/doujinshi.py" >&2
+        [ -f "$PROJECT/app/doujinshi.py" ] || {
+            echo "ОШИБКА: нет $PROJECT/app/doujinshi.py" >&2
             exit 1
         }
-        exec "$PROJECT/.venv/bin/python" "$PROJECT/doujinshi.py" "$@"
+        exec "$PROJECT/.venv/bin/python" "$PROJECT/app/doujinshi.py" "$@"
         ;;
     tag)
-        exec "$PROJECT/.venv/bin/python" "$PROJECT/tagger.py" "$@"
+        exec "$PROJECT/.venv/bin/python" "$PROJECT/app/tagger.py" "$@"
         ;;
     rename)
-        exec "$PROJECT/rename-media.sh" "$@"
+        exec "$PROJECT/scripts/rename-media.sh" "$@"
         ;;
     sort-media|sortmedia|sort)
-        [ -f "$PROJECT/sort_media.py" ] || {
-            echo "ОШИБКА: нет $PROJECT/sort_media.py" >&2
+        [ -f "$PROJECT/app/sort_media.py" ] || {
+            echo "ОШИБКА: нет $PROJECT/app/sort_media.py" >&2
             exit 1
         }
-        exec "$PROJECT/.venv/bin/python" "$PROJECT/sort_media.py" "$@"
+        exec "$PROJECT/.venv/bin/python" "$PROJECT/app/sort_media.py" "$@"
         ;;
     tag-sort|tagsort)
-        [ -f "$PROJECT/tag_sort.py" ] || {
-            echo "ОШИБКА: нет $PROJECT/tag_sort.py" >&2
+        [ -f "$PROJECT/app/tag_sort.py" ] || {
+            echo "ОШИБКА: нет $PROJECT/app/tag_sort.py" >&2
             exit 1
         }
-        exec "$PROJECT/.venv/bin/python" "$PROJECT/tag_sort.py" "$@"
+        exec "$PROJECT/.venv/bin/python" "$PROJECT/app/tag_sort.py" "$@"
         ;;
     path)
         printf '%s\n' "$PROJECT"

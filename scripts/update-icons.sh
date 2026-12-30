@@ -14,11 +14,11 @@ APP_DIR="$DATA_HOME/applications"
 ICON_THEME_DIR="$DATA_HOME/icons/hicolor"
 PROJECT="${AI_DANBOORU_TAGGER_DIR:-$HOME/Github/ai-danbooru-tagger}"
 
-if [ -x "$PROJECT/install-desktop.sh" ]; then
+if [ -x "$PROJECT/scripts/install-desktop.sh" ]; then
     echo "→ Ярлык и иконка AI Danbooru Tagger"
-    "$PROJECT/install-desktop.sh" install || true
+    "$PROJECT/scripts/install-desktop.sh" install || true
 else
-    echo "· $PROJECT/install-desktop.sh не найден — обновляю только кэши"
+    echo "· $PROJECT/scripts/install-desktop.sh не найден — обновляю только кэши"
 fi
 
 if command -v update-desktop-database >/dev/null 2>&1; then

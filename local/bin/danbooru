@@ -26,6 +26,7 @@ usage() {
   danbooru doujinshi [args] — doujinshi.py (сканер/метаданные/превью додзинси)
   danbooru tag [args]      — tagger.py напрямую
   danbooru rename [args]   — rename-media.sh
+  danbooru sort-media <папка> [--apply] — разложить файлы в images/videos/gifs (dry-run по умолчанию)
   danbooru path            — показать путь к проекту
   danbooru help            — эта справка
 
@@ -36,6 +37,8 @@ usage() {
   danbooru folder "/path/to/media" --resume
   danbooru tag "/path/to/image.jpg"
   danbooru rename many "/path/to/folder" --template "{seq}_{name_tags_block}{base}" --order mtime --start-index 0
+  danbooru sort-media "/path/to/folder"
+  danbooru sort-media "/path/to/folder" --apply
 EOF
 }
 
@@ -99,6 +102,13 @@ case "$cmd" in
         ;;
     rename)
         exec "$PROJECT/rename-media.sh" "$@"
+        ;;
+    sort-media|sortmedia|sort)
+        [ -f "$PROJECT/sort_media.py" ] || {
+            echo "ОШИБКА: нет $PROJECT/sort_media.py" >&2
+            exit 1
+        }
+        exec "$PROJECT/.venv/bin/python" "$PROJECT/sort_media.py" "$@"
         ;;
     path)
         printf '%s\n' "$PROJECT"

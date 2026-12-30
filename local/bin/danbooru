@@ -28,6 +28,7 @@ usage() {
   danbooru rename [args]   — rename-media.sh
   danbooru sort-media <папка> [--apply] — разложить файлы в images/videos/gifs/packs (dry-run по умолчанию)
   danbooru tag-sort <папка> --tags FILE [--apply] — сортировка по тегам из JSON/JSONL
+  danbooru duplicates scan <папка> [--crops] [--json FILE] — поиск дубликатов изображений
   danbooru path            — показать путь к проекту
   danbooru help            — эта справка
 
@@ -117,6 +118,16 @@ case "$cmd" in
             exit 1
         }
         exec "$PROJECT/.venv/bin/python" "$PROJECT/app/tag_sort.py" "$@"
+        ;;
+    duplicates|dupes)
+        [ -f "$PROJECT/app/duplicates.py" ] || {
+            echo "ОШИБКА: нет $PROJECT/app/duplicates.py" >&2
+            exit 1
+        }
+        exec "$PROJECT/.venv/bin/python" "$PROJECT/app/duplicates.py" "$@"
+        ;;
+    duplicates-deps|install-duplicates-deps)
+        exec bash "$PROJECT/scripts/setup-tagger.sh" duplicates-deps "$@"
         ;;
     path)
         printf '%s\n' "$PROJECT"

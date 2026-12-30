@@ -23,6 +23,7 @@ usage() {
   danbooru desktop-status  — показать состояние ярлыка/иконки
   danbooru update-icons    — обновить ярлык/иконку и кэши (dotfiles)
   danbooru folder [args]   — tag-folder.sh (обработка папки)
+  danbooru doujinshi [args] — doujinshi.py (сканер/метаданные/превью додзинси)
   danbooru tag [args]      — tagger.py напрямую
   danbooru rename [args]   — rename-media.sh
   danbooru path            — показать путь к проекту
@@ -85,6 +86,13 @@ case "$cmd" in
         ;;
     folder)
         exec "$PROJECT/tag-folder.sh" "$@"
+        ;;
+    doujinshi)
+        [ -f "$PROJECT/doujinshi.py" ] || {
+            echo "ОШИБКА: нет $PROJECT/doujinshi.py" >&2
+            exit 1
+        }
+        exec "$PROJECT/.venv/bin/python" "$PROJECT/doujinshi.py" "$@"
         ;;
     tag)
         exec "$PROJECT/.venv/bin/python" "$PROJECT/tagger.py" "$@"

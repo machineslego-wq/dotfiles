@@ -17,6 +17,7 @@ AI Danbooru Tagger — обёртка команд.
   danbooru menu                — то же главное меню
   danbooru gui                 — сразу запустить GUI (GTK4/libadwaita)
   danbooru path                — показать путь к проекту
+  danbooru --version           — показать версию проекта
   danbooru help                — эта справка
 
 УСТАНОВКА И ОБСЛУЖИВАНИЕ
@@ -188,6 +189,11 @@ case "$cmd" in
         ;;
     path)
         printf '%s\n' "$PROJECT"
+        ;;
+    version|--version|-v|V)
+        version="—"
+        [ -f "$PROJECT/VERSION" ] && version="$(tr -d '[:space:]' < "$PROJECT/VERSION")"
+        printf 'AI Danbooru Tagger %s\n' "$version"
         ;;
     help|-h|--help)
         usage

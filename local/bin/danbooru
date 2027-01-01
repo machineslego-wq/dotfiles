@@ -44,6 +44,9 @@ AI Danbooru Tagger — обёртка команд.
                                  теги в <папка>/tags-<дата>.jsonl (при --resume — tags.jsonl);
                                  опции: --threshold, --interval, --max-frames, --max-tags,
                                  --images-only, --videos-only, --limit N, --resume, --output FILE
+  danbooru check-tags <папка> [--json] [--index FILE] [--max-items N]
+                               — сверить теги, ручные правки и индекс с реальными файлами:
+                                 удалённые и новые изображения/видео/додзинси, проблемы работ
 
 ДОДЗИНСИ
   danbooru doujinshi scan <папка> [--dry-run]
@@ -159,6 +162,13 @@ case "$cmd" in
         ;;
     tag)
         exec "$PROJECT/.venv/bin/python" "$PROJECT/app/tagger.py" "$@"
+        ;;
+    check-tags|check-tags-library|tags-check)
+        [ -f "$PROJECT/app/library_check.py" ] || {
+            echo "ОШИБКА: нет $PROJECT/app/library_check.py" >&2
+            exit 1
+        }
+        exec python3 "$PROJECT/app/library_check.py" "$@"
         ;;
     rename)
         exec "$PROJECT/scripts/rename-media.sh" "$@"
